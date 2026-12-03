@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LIFE OS">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon.svg">
+<title>LIFE OS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: estúdio de edição à noite — direto, confiante, sem enfeite
+   IDEA: um medidor de áudio / waveform da timeline: o dia é um sinal
+   PICTURE: barras de frequência do dia (por categoria) no topo de Hoje
+   COLOUR and TYPE: preto quase puro, vermelho LZN, branco; Archivo 800 + Inter
+   LAYOUT: coluna única de app, barra de abas embaixo, cartões planos */
+:root{--bg:#0b0b0d;--card:#151518;--line:#26262b;--ink:#f4f4f5;--mut:#9a9aa3;--red:#ff3b30;--ia:#8b5cf6;--ed:#ff3b30;--ds:#f59e0b;--nav:#3b82f6;--dev:#10b981;--com:#ec4899;--out:#6b7280;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em}
+h1{font-size:32px;line-height:1.05;margin:0}
+h2{font-size:20px;margin:28px 0 10px}
+.wrap{max-width:720px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 96px)}
+.mut{color:var(--mut)}.sm{font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.kpi .big{font-size:clamp(22px,6vw,30px);font-weight:800;line-height:1.1;white-space:nowrap}
+.kpi .lab{font-size:13px;color:var(--mut)}
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:6px}
+.hero .big{font-size:clamp(44px,13vw,72px);font-weight:800;line-height:1}
+.wave{display:flex;align-items:flex-end;gap:5px;height:120px;margin-top:16px}
+.wave i{flex:1;border-radius:6px 6px 3px 3px;min-height:4px;background:var(--line);transition:height .6s ease}
+.days{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:6px}
+.days span{flex:1;text-align:center}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .t{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mut)}
+.bar{height:6px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}
+.bar b{display:block;height:100%;border-radius:3px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:13px;color:var(--mut);margin-top:10px}
+.legend span{display:flex;align-items:center;gap:6px}
+button,.btn{font:600 16px Inter,sans-serif;border:0;border-radius:12px;min-height:46px;padding:0 18px;background:var(--red);color:#fff;cursor:pointer}
+button.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+button.x{background:transparent;color:var(--mut);min-height:40px;padding:0 10px;font-size:20px}
+button:disabled{opacity:.5}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+input,textarea{font:16px Inter,sans-serif;width:100%;background:#0f0f12;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+textarea{min-height:96px;resize:vertical}
+label{display:block;font-size:13px;color:var(--mut);margin:12px 0 6px}
+.line{display:flex;gap:8px;align-items:center}
+.line>*{flex:1}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(11,11,13,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.tabs button{flex:1;background:none;color:var(--mut);border-radius:0;font-size:13px;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0}
+.tabs button svg{width:22px;height:22px}
+.tabs button.on{color:var(--ink)}
+.tabs button.on svg{color:var(--red)}
+.view{display:none}.view.on{display:block}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.daynav{display:flex;align-items:center;gap:4px}
+.daynav button{min-height:40px;padding:0 12px}
+.code{font:800 38px/1 Archivo,monospace;letter-spacing:.12em;text-align:center;padding:18px 0}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translate(-50%,-140%);background:#1d1d21;border:1px solid var(--line);border-left:4px solid var(--red);padding:12px 16px;border-radius:12px;z-index:9;max-width:92vw;transition:transform .35s ease;font-size:15px}
+.toast.on{transform:translate(-50%,0)}
+.done .n{text-decoration:line-through;color:var(--mut)}
+.chk{width:26px;height:26px;border-radius:8px;border:2px solid var(--line);background:none;min-height:0;padding:0;flex:none}
+.chk.on{background:var(--red);border-color:var(--red)}
+.pill{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 8px;color:var(--mut);white-space:nowrap}
+.empty{color:var(--mut);padding:14px 0;font-size:15px}
+#auth{max-width:420px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 48px) 20px 40px}
+.err{color:#ff8a80;font-size:14px;min-height:20px;margin-top:10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="toast" class="toast" role="status"></div>
+
+<section id="auth" hidden>
+  <div class="wave" style="height:70px;margin:0 0 22px" aria-hidden="true"><i style="height:30%;background:var(--red)"></i><i style="height:60%;background:var(--red)"></i><i style="height:100%;background:var(--red)"></i><i style="height:75%;background:var(--red)"></i><i style="height:45%;background:var(--red)"></i><i style="height:20%;background:var(--red)"></i></div>
+  <h1>LIFE OS</h1>
+  <p class="mut">Seu tempo, suas ideias e suas edições — sincronizado com o LZN DOT do Mac.</p>
+  <form id="authForm">
+    <label for="em">E-mail</label><input id="em" type="email" autocomplete="email" required>
+    <label for="pw">Senha</label><input id="pw" type="password" autocomplete="current-password" minlength="6" required>
+    <div class="line" style="margin-top:18px"><button type="submit" id="bIn">Entrar</button><button type="button" class="ghost" id="bUp">Criar conta</button></div>
+    <div class="err" id="authErr"></div>
+  </form>
+</section>
+
+<main id="app" class="wrap" hidden>
+  <!-- HOJE -->
+  <section class="view on" id="v-hoje">
+    <div class="top">
+      <div><div class="mut sm" id="dLabel">Hoje</div><h1>Seu dia</h1></div>
+      <div class="daynav"><button class="ghost" id="dPrev" aria-label="Dia anterior">‹</button><button class="ghost" id="dNext" aria-label="Próximo dia">›</button></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="hero"><div><div class="mut sm">Tempo ativo no Mac</div><div class="big" id="kActive">0min</div></div><div class="mut sm" style="text-align:right">Maior foco<br><b id="kFocus" style="color:var(--ink)">0min</b></div></div>
+      <div class="wave" id="wave" aria-label="Últimos 7 dias"></div>
+      <div class="days" id="waveDays"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="grid3">
+      <div class="card kpi"><div class="lab">Editando</div><div class="big" id="kEdit">0min</div><div class="lab" id="kEditSub">DaVinci</div></div>
+      <div class="card kpi"><div class="lab">Com IA</div><div class="big" id="kAi">0min</div><div class="lab" id="kAiSub">Claude · ChatGPT</div></div>
+      <div class="card kpi"><div class="lab">Ideias</div><div class="big" id="kIdeas">0</div><div class="lab" id="kIdeasSub">0 na semana</div></div>
+    </div>
+    <h2>Tempo com cada IA</h2>
+    <div class="card" id="aiList"></div>
+    <h2>Todos os apps</h2>
+    <div class="card" id="appList"></div>
+    <h2>Edição</h2>
+    <div class="card" id="editList"></div>
+    <p class="mut sm" id="syncInfo" style="margin-top:18px"></p>
+  </section>
+
+  <!-- IDEIAS -->
+  <section class="view" id="v-ideias">
+    <h1>Ideias</h1>
+    <p class="mut" id="ideaCount">—</p>
+    <form id="ideaForm" class="card">
+      <label for="ideaTxt" style="margin-top:0">Nova ideia</label>
+      <textarea id="ideaTxt" maxlength="2000" placeholder="Um take, um roteiro, um projeto…" required></textarea>
+      <div class="line" style="margin-top:10px"><button type="submit">Guardar ideia</button></div>
+    </form>
+    <h2>Todas</h2>
+    <div class="card" id="ideaList"></div>
+  </section>
+
+  <!-- AGENDA -->
+  <section class="view" id="v-agenda">
+    <h1>Agenda de hoje</h1>
+    <p class="mut" id="planInfo">—</p>
+    <form id="itemForm" class="card">
+      <label for="itTitle" style="margin-top:0">O que fazer</label>
+      <input id="itTitle" maxlength="120" placeholder="Ex.: Editar MOBI — rough cut" required>
+      <div class="line"><div><label for="itTime">Começa</label><input id="itTime" type="time"></div><div><label for="itDur">Duração (min)</label><input id="itDur" type="number" min="5" max="720" step="5" value="60"></div></div>
+      <div class="line" style="margin-top:12px"><button type="submit">Adicionar</button></div>
+    </form>
+    <div class="card" id="itemList" style="margin-top:14px"></div>
+    <div class="line" style="margin-top:14px"><button id="bApprove">Aprovar o dia → avisos no Mac</button></div>
+  </section>
+
+  <!-- MAC -->
+  <section class="view" id="v-mac">
+    <h1>Conectar o Mac</h1>
+    <p class="mut">O LZN DOT mede o tempo em cada app (DaVinci, Claude, ChatGPT…), guarda suas ideias e mostra os avisos da agenda. Conecte uma vez:</p>
+    <div class="card">
+      <ol class="mut" style="padding-left:20px;margin:0 0 12px">
+        <li>Toque em <b style="color:var(--ink)">Gerar código</b>.</li>
+        <li>No Mac, clique no LZN DOT → <b style="color:var(--ink)">Conectar ao LIFE OS…</b></li>
+        <li>Digite o código (vale 10 minutos).</li>
+      </ol>
+      <div class="code" id="pairCode" hidden></div>
+      <button id="bCode" style="width:100%">Gerar código</button>
+    </div>
+    <h2>Aparelhos conectados</h2>
+    <div class="card" id="devList"></div>
+    <h2>Conta</h2>
+    <div class="card"><div class="mut sm" id="who"></div><div class="line" style="margin-top:12px"><button class="ghost" id="bOut">Sair</button></div></div>
+  </section>
+</main>
+
+<nav class="tabs" id="tabs" hidden>
+  <button class="on" data-v="hoje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 21V3M16 17V7M20 13v-2"/></svg>Hoje</button>
+  <button data-v="ideias"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>Ideias</button>
+  <button data-v="agenda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda</button>
+  <button data-v="mac"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Mac</button>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const URL_ = "https://uhrrtgklkpjidvmicivn.supabase.co";
+const KEY = "sb_publishable_Tc1EIcW3zp1tbD45gvod_A_cquOu4yr";
+const sb = supabase.createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const CAT = { "IA": "--ia", "Edição": "--ed", "Design": "--ds", "Navegador": "--nav", "Código/Terminal": "--dev", "Comunicação": "--com", "Outros": "--out" };
+const col = (c) => `var(${CAT[c] || "--out"})`;
+const pad = (n) => String(n).padStart(2, "0");
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const fmt = (s) => { const m = Math.round((s || 0) / 60); return m >= 60 ? `${Math.floor(m / 60)}h${pad(m % 60)}` : `${m}min`; };
+const WD = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+let user = null, day = new Date(), lastIdeaIds = null, timer = null;
+
+let tT;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(tT); tT = setTimeout(() => t.classList.remove("on"), 3500); }
+
+/* ---------- auth ---------- */
+function authMsg(e) {
+  const m = (e?.message || "").toLowerCase();
+  if (m.includes("invalid login")) return "E-mail ou senha incorretos.";
+  if (m.includes("not confirmed")) return "Confirme seu e-mail (veja a caixa de entrada) e depois entre.";
+  if (m.includes("already registered")) return "Esse e-mail já tem conta — toque em Entrar.";
+  if (m.includes("password")) return "A senha precisa ter pelo menos 6 caracteres.";
+  return e?.message || "Algo deu errado. Tente de novo.";
+}
+$("authForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault(); $("authErr").textContent = ""; $("bIn").disabled = true;
+  const { error } = await sb.auth.signInWithPassword({ email: $("em").value.trim(), password: $("pw").value });
+  $("bIn").disabled = false;
+  if (error) $("authErr").textContent = authMsg(error);
+});
+$("bUp").addEventListener("click", async () => {
+  $("authErr").textContent = "";
+  if (!$("authForm").reportValidity()) return;
+  $("bUp").disabled = true;
+  const { data, error } = await sb.auth.signUp({ email: $("em").value.trim(), password: $("pw").value, options: { emailRedirectTo: location.href.split("#")[0] } });
+  $("bUp").disabled = false;
+  if (error) return ($("authErr").textContent = authMsg(error));
+  if (!data.session) $("authErr").textContent = "Conta criada! Abra o e-mail de confirmação e depois toque em Entrar.";
+});
+$("bOut").addEventListener("click", () => sb.auth.signOut());
+
+sb.auth.onAuthStateChange((_e, session) => {
+  const u = session?.user || null;
+  if (u?.id === user?.id) return;
+  user = u;
+  $("auth").hidden = !!user; $("app").hidden = !user; $("tabs").hidden = !user;
+  clearInterval(timer);
+  if (user) { $("who").textContent = user.email; lastIdeaIds = null; refreshAll(); timer = setInterval(refreshAll, 60000); }
+});
+
+/* ---------- abas ---------- */
+document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === "v-" + b.dataset.v));
+  location.hash = b.dataset.v; window.scrollTo(0, 0);
+  if (b.dataset.v === "agenda") loadAgenda();
+  if (b.dataset.v === "mac") loadDevices();
+}));
+const startTab = location.hash.slice(1);
+if (startTab) document.querySelector(`#tabs button[data-v="${startTab}"]`)?.click();
+document.addEventListener("visibilitychange", () => { if (!document.hidden && user) refreshAll(); });
+
+/* ---------- HOJE ---------- */
+$("dPrev").addEventListener("click", () => { day = addDays(day, -1); loadDay(); });
+$("dNext").addEventListener("click", () => { if (ymd(day) < ymd(new Date())) { day = addDays(day, 1); loadDay(); } });
+
+function rows(list, empty) { return list.length ? list.join("") : `<div class="empty">${empty}</div>`; }
+
+async function loadDay() {
+  const d = ymd(day), today = ymd(new Date()), from = ymd(addDays(day, -6));
+  $("dLabel").textContent = d === today ? "Hoje" : day.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "short" });
+  $("dNext").disabled = d >= today;
+  const [usage, stats, ideasDay, ideasWeek, vids, projs] = await Promise.all([
+    sb.from("app_usage").select("day,app,category,seconds,updated_at").gte("day", from).lte("day", d),
+    sb.from("day_stats").select("day,active_seconds,longest_focus_seconds,updated_at").eq("day", d).maybeSingle(),
+    sb.from("ideas").select("id", { count: "exact", head: true }).gte("created_at", new Date(day.getFullYear(), day.getMonth(), day.getDate()).toISOString()).lt("created_at", new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).toISOString()),
+    sb.from("ideas").select("id", { count: "exact", head: true }).gte("created_at", new Date(day.getFullYear(), day.getMonth(), day.getDate() - 6).toISOString()).lt("created_at", new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).toISOString()),
+    sb.from("videos").select("name,project,created_at").gte("created_at", new Date(day.getFullYear(), day.getMonth(), day.getDate()).toISOString()).lt("created_at", new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).toISOString()).order("created_at", { ascending: false }),
+    sb.from("edit_projects").select("project").eq("day", d),
+  ]);
+  if (usage.error) return toast("Sem conexão com o LIFE OS");
+  const U = usage.data || [], todayU = U.filter((r) => r.day === d).sort((a, b) => b.seconds - a.seconds);
+  const total = todayU.reduce((s, r) => s + r.seconds, 0);
+  const st = stats.data;
+  $("kActive").textContent = fmt(st?.active_seconds ?? total);
+  $("kFocus").textContent = fmt(st?.longest_focus_seconds || 0);
+
+  // waveform: 7 dias empilhados por categoria
+  const cats = Object.keys(CAT), perDay = [];
+  for (let i = 6; i >= 0; i--) {
+    const k = ymd(addDays(day, -i)), byC = {};
+    U.filter((r) => r.day === k).forEach((r) => (byC[r.category] = (byC[r.category] || 0) + r.seconds));
+    perDay.push({ k, d: addDays(day, -i), byC, tot: Object.values(byC).reduce((a, b) => a + b, 0) });
+  }
+  const max = Math.max(3600, ...perDay.map((p) => p.tot));
+  $("wave").innerHTML = perDay.map((p) => {
+    const segs = cats.filter((c) => p.byC[c]).map((c) => `<span style="display:block;height:${(p.byC[c] / p.tot) * 100}%;background:${col(c)}"></span>`).join("");
+    return `<i title="${p.k}: ${fmt(p.tot)}" style="height:${Math.max(3, (p.tot / max) * 100)}%;display:flex;flex-direction:column-reverse;overflow:hidden;${p.k === d ? "outline:2px solid var(--ink);outline-offset:2px" : ""}">${segs}</i>`;
+  }).join("");
+  $("waveDays").innerHTML = perDay.map((p) => `<span>${WD[p.d.getDay()]}</span>`).join("");
+  const usedCats = cats.filter((c) => todayU.some((r) => r.category === c));
+  $("legend").innerHTML = usedCats.map((c) => `<span><i class="dot" style="background:${col(c)}"></i>${esc(c)} ${fmt(todayU.filter((r) => r.category === c).reduce((s, r) => s + r.seconds, 0))}</span>`).join("");
+
+  const ai = todayU.filter((r) => r.category === "IA"), ed = todayU.filter((r) => r.category === "Edição");
+  const aiT = ai.reduce((s, r) => s + r.seconds, 0), edT = ed.reduce((s, r) => s + r.seconds, 0);
+  $("kAi").textContent = fmt(aiT); $("kEdit").textContent = fmt(edT);
+  $("kAiSub").textContent = ai.length ? ai.slice(0, 2).map((r) => r.app).join(" · ") : "Claude · ChatGPT";
+  $("kEditSub").textContent = (projs.data || []).length ? `${projs.data.length} projeto(s)` : "DaVinci";
+  $("kIdeas").textContent = ideasDay.count ?? 0;
+  $("kIdeasSub").textContent = `${ideasWeek.count ?? 0} em 7 dias`;
+
+  const bar = (r, top) => `<div class="row" style="display:block"><div class="line"><span class="n">${esc(r.app)}</span><span class="t">${fmt(r.seconds)}</span></div><div class="bar"><b style="width:${(r.seconds / top) * 100}%;background:${col(r.category)}"></b></div></div>`;
+  $("aiList").innerHTML = rows(ai.map((r) => bar(r, ai[0].seconds)), "Nenhum tempo com IA registrado neste dia.");
+  $("appList").innerHTML = rows(todayU.slice(0, 15).map((r) => bar(r, todayU[0].seconds)), "Nada registrado ainda. Conecte o Mac na aba <b>Mac</b>.");
+  const edRows = [
+    ...ed.map((r) => bar(r, ed[0].seconds)),
+    ...(projs.data || []).map((p) => `<div class="row"><span class="pill">projeto</span><span class="n">${esc(p.project)}</span></div>`),
+    ...(vids.data || []).map((v) => `<div class="row"><span class="pill">vídeo</span><span class="n">${esc(v.name)}</span><span class="t">${new Date(v.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span></div>`),
+  ];
+  $("editList").innerHTML = rows(edRows, "Sem edição neste dia.");
+  const last = U.reduce((m, r) => (r.updated_at > m ? r.updated_at : m), st?.updated_at || "");
+  $("syncInfo").textContent = last ? `Última sincronização do Mac: ${new Date(last).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })} · atualiza a cada minuto` : "O Mac ainda não enviou dados.";
+}
+
+/* ---------- IDEIAS ---------- */
+async function loadIdeas() {
+  const { data, error, count } = await sb.from("ideas").select("id,body,source,created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(200);
+  if (error) return;
+  if (lastIdeaIds) {
+    const fresh = data.filter((i) => !lastIdeaIds.has(i.id) && i.source !== "web");
+    if (fresh.length) toast(`💡 Nova ideia do ${fresh[0].source === "lzn-dot" ? "Mac" : fresh[0].source}: ${fresh[0].body.slice(0, 60)}`);
+  }
+  lastIdeaIds = new Set(data.map((i) => i.id));
+  $("ideaCount").textContent = `${count ?? data.length} ideia(s) no total`;
+  $("ideaList").innerHTML = rows(data.map((i) => `<div class="row" style="align-items:flex-start"><div class="n" style="white-space:normal">${esc(i.body)}<div class="mut sm">${new Date(i.created_at).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })} · ${i.source === "lzn-dot" ? "Mac" : esc(i.source)}</div></div><button class="x" data-del="${esc(i.id)}" aria-label="Apagar ideia">×</button></div>`), "Nenhuma ideia ainda. Escreva a primeira acima.");
+}
+$("ideaForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const body = $("ideaTxt").value.trim(); if (!body) return;
+  const { error } = await sb.from("ideas").insert({ body, source: "web" });
+  if (error) return toast("Não consegui guardar: " + error.message);
+  $("ideaTxt").value = ""; toast("💡 Ideia guardada"); loadIdeas(); loadDay();
+});
+$("ideaList").addEventListener("click", async (ev) => {
+  const id = ev.target.closest("[data-del]")?.dataset.del; if (!id) return;
+  const btn = ev.target.closest("button");
+  if (btn.dataset.sure !== "1") { btn.dataset.sure = "1"; btn.textContent = "apagar?"; setTimeout(() => { btn.dataset.sure = ""; btn.textContent = "×"; }, 3000); return; }
+  await sb.from("ideas").delete().eq("id", id); loadIdeas(); loadDay();
+});
+
+/* ---------- AGENDA ---------- */
+let plan = null;
+async function getPlan(create) {
+  const d = ymd(new Date());
+  const { data } = await sb.from("day_plans").select("id,status").eq("plan_date", d).neq("status", "arquivado").order("created_at", { ascending: false }).limit(1);
+  if (data?.length) return data[0];
+  if (!create) return null;
+  const r = await sb.from("day_plans").insert({ plan_date: d }).select("id,status").single();
+  return r.data;
+}
+async function loadAgenda() {
+  plan = await getPlan(false);
+  $("planInfo").textContent = !plan ? "Nada planejado ainda." : plan.status === "aprovado" ? "Dia aprovado ✓ — o LZN DOT avisa no Mac antes de cada item." : "Rascunho — aprove para receber os avisos no Mac.";
+  $("bApprove").hidden = !plan || plan.status === "aprovado";
+  if (!plan) return ($("itemList").innerHTML = rows([], "Adicione o primeiro item do dia."));
+  const { data } = await sb.from("plan_items").select("id,title,starts_at,ends_at,done_at").eq("plan_id", plan.id).order("starts_at", { ascending: true, nullsFirst: false });
+  const hm = (s) => (s ? new Date(s).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—");
+  $("itemList").innerHTML = rows((data || []).map((i) => `<div class="row ${i.done_at ? "done" : ""}"><button class="chk ${i.done_at ? "on" : ""}" data-done="${esc(i.id)}" data-v="${i.done_at ? 1 : 0}" aria-label="Concluir"></button><span class="t" style="min-width:48px">${hm(i.starts_at)}</span><span class="n">${esc(i.title)}</span><button class="x" data-rm="${esc(i.id)}" aria-label="Remover">×</button></div>`), "Adicione o primeiro item do dia.");
+}
+$("itemForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const p = plan || (await getPlan(true)); if (!p) return toast("Não consegui criar a agenda");
+  const t = $("itTime").value, dur = Math.max(5, +$("itDur").value || 60);
+  let starts = null, ends = null;
+  if (t) { const [h, m] = t.split(":").map(Number); const s = new Date(); s.setHours(h, m, 0, 0); starts = s.toISOString(); ends = new Date(s.getTime() + dur * 60000).toISOString(); }
+  const { error } = await sb.from("plan_items").insert({ plan_id: p.id, title: $("itTitle").value.trim(), starts_at: starts, ends_at: ends, is_fixed: !!t });
+  if (error) return toast("Erro: " + error.message);
+  $("itTitle").value = ""; $("itTime").value = ""; loadAgenda();
+});
+$("itemList").addEventListener("click", async (ev) => {
+  const d = ev.target.closest("[data-done]"), r = ev.target.closest("[data-rm]");
+  if (d) { await sb.from("plan_items").update({ done_at: d.dataset.v === "1" ? null : new Date().toISOString() }).eq("id", d.dataset.done); loadAgenda(); }
+  if (r) { await sb.from("plan_items").delete().eq("id", r.dataset.rm); loadAgenda(); }
+});
+$("bApprove").addEventListener("click", async () => {
+  if (!plan) return;
+  await sb.from("day_plans").update({ status: "aprovado", approved_at: new Date().toISOString() }).eq("id", plan.id);
+  toast("✓ Dia aprovado — o Mac vai avisar"); loadAgenda();
+});
+
+/* ---------- MAC ---------- */
+$("bCode").addEventListener("click", async () => {
+  const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = crypto.getRandomValues(new Uint8Array(8));
+  const code = [...r].map((x) => A[x % A.length]).join("");
+  $("bCode").disabled = true;
+  const { error } = await sb.from("dot_pairing_codes").insert({ code });
+  $("bCode").disabled = false;
+  if (error) return toast("Erro ao gerar código: " + error.message);
+  $("pairCode").hidden = false; $("pairCode").textContent = code.slice(0, 4) + " " + code.slice(4);
+  $("bCode").textContent = "Gerar outro código";
+  const before = $("devList").querySelectorAll(".row").length; let n = 0;
+  const w = setInterval(async () => { n++; await loadDevices(); if ($("devList").querySelectorAll(".row").length > before) { clearInterval(w); $("pairCode").hidden = true; toast("✓ Mac conectado ao LIFE OS"); } else if (n > 120) clearInterval(w); }, 5000);
+});
+async function loadDevices() {
+  const { data } = await sb.from("dot_devices").select("id,name,created_at,last_seen_at").order("created_at", { ascending: false });
+  $("devList").innerHTML = rows((data || []).map((d) => `<div class="row"><span class="dot" style="background:${d.last_seen_at && Date.now() - Date.parse(d.last_seen_at) < 15 * 60000 ? "#10b981" : "var(--out)"}"></span><span class="n">${esc(d.name)}<div class="mut sm">${d.last_seen_at ? "visto " + new Date(d.last_seen_at).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "ainda não sincronizou"}</div></span><button class="x" data-dev="${esc(d.id)}" aria-label="Desconectar">×</button></div>`), "Nenhum Mac conectado.");
+}
+$("devList").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("[data-dev]"); if (!b) return;
+  if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "remover?"; return; }
+  await sb.from("dot_devices").delete().eq("id", b.dataset.dev); loadDevices();
+});
+
+function refreshAll() { loadDay(); loadIdeas(); if ($("v-agenda").classList.contains("on")) loadAgenda(); if ($("v-mac").classList.contains("on")) loadDevices(); }
+
+sb.auth.getSession().then(({ data }) => { if (!data.session) { $("auth").hidden = false; } });
+}
+</script>
+</body>
+</html>
