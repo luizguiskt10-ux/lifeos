@@ -7,110 +7,196 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="LIFE OS">
-<meta name="theme-color" content="#0b0b0d">
+<meta name="theme-color" content="#0A0A0B">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon.svg">
-<title>LIFE OS</title>
+<title>LIFE OS · LZN Films</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-/* VOICE: estúdio de edição à noite — direto, confiante, sem enfeite
-   IDEA: um medidor de áudio / waveform da timeline: o dia é um sinal
-   PICTURE: barras de frequência do dia (por categoria) no topo de Hoje
-   COLOUR and TYPE: preto quase puro, vermelho LZN, branco; Archivo 800 + Inter
-   LAYOUT: coluna única de app, barra de abas embaixo, cartões planos */
-:root{--bg:#0b0b0d;--card:#151518;--line:#26262b;--ink:#f4f4f5;--mut:#9a9aa3;--red:#ff3b30;--ia:#8b5cf6;--ed:#ff3b30;--ds:#f59e0b;--nav:#3b82f6;--dev:#10b981;--com:#ec4899;--out:#6b7280;color-scheme:dark}
+/* VOICE: a ilha de edição da LZN às 2h — cinema esportivo, preciso, sem enfeite
+   IDEA: o dia como uma timeline do Resolve: visor de câmera, REC, timecode correndo
+   PICTURE: manchas de luz ciano/azul/violeta desfocadas sob granulado de filme; barras do dia como clipes
+   COLOUR and TYPE: #0A0A0B, #F4F4F2, gradiente #3DE8FF→#2F4BFF→#8A5CFF; Unbounded 800 + Inter + JetBrains Mono
+   LAYOUT: coluna única de app, cartões com cantos de visor, abas de vidro embaixo */
+:root{--bg:#0A0A0B;--card:#0F0F10;--card2:#141416;--line:#2E2E31;--line2:#4A4A4E;--ink:#F4F4F2;--body:#D8D8D4;--mut:#A9A9AD;
+  --cy:#3DE8FF;--bl:#2F4BFF;--vi:#8A5CFF;--lime:#C6FF3A;--grad:linear-gradient(100deg,#3DE8FF,#2F4BFF,#8A5CFF);
+  --ia:#8A5CFF;--ed:#3DE8FF;--ds:#FFB547;--nav:#2F4BFF;--dev:#C6FF3A;--com:#FF5FA8;--out:#5E5E63;color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,.big{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em}
-h1{font-size:32px;line-height:1.05;margin:0}
-h2{font-size:20px;margin:28px 0 10px}
-.wrap{max-width:720px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 96px)}
+a{color:inherit}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.disp{font-family:Unbounded,Inter,sans-serif;font-weight:800;letter-spacing:-.01em;line-height:.98}
+h1{font-family:Unbounded,Inter,sans-serif;font-weight:800;font-size:clamp(30px,8vw,44px);line-height:1;margin:6px 0 0;letter-spacing:-.01em}
+h2{font-family:"JetBrains Mono",monospace;font-weight:500;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin:34px 0 12px}
 .mut{color:var(--mut)}.sm{font-size:13px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
-.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
-.kpi .big{font-size:clamp(22px,6vw,30px);font-weight:800;line-height:1.1;white-space:nowrap}
-.kpi .lab{font-size:13px;color:var(--mut)}
-.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:6px}
-.hero .big{font-size:clamp(44px,13vw,72px);font-weight:800;line-height:1}
-.wave{display:flex;align-items:flex-end;gap:5px;height:120px;margin-top:16px}
-.wave i{flex:1;border-radius:6px 6px 3px 3px;min-height:4px;background:var(--line);transition:height .6s ease}
-.days{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:6px}
+
+/* luz + granulado de fundo */
+.fx{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.blob{position:absolute;left:30%;top:-20%;width:110%;height:75%;opacity:.42;filter:blur(90px)}
+.blob i{position:absolute;inset:0;display:block}
+.blob .a{background:radial-gradient(45% 45% at 30% 72%,#2F4BFF 0%,rgba(47,75,255,0) 100%),radial-gradient(46% 46% at 66% 52%,#8A5CFF 0%,rgba(138,92,255,0) 100%),radial-gradient(26% 26% at 14% 24%,#3DE8FF 0%,rgba(61,232,255,0) 100%);animation:dr 26s ease-in-out infinite alternate}
+.blob .b{background:radial-gradient(46% 46% at 70% 66%,#8A5CFF 0%,rgba(138,92,255,0) 100%),radial-gradient(44% 44% at 30% 50%,#2F4BFF 0%,rgba(47,75,255,0) 100%),radial-gradient(22% 22% at 82% 22%,#3DE8FF 0%,rgba(61,232,255,0) 100%);mix-blend-mode:screen;opacity:.7;animation:dr2 34s ease-in-out infinite alternate}
+.grain{position:absolute;inset:0;width:100%;height:100%;opacity:.35}
+@keyframes dr{0%{transform:translate(-3%,2%) rotate(0) scale(1)}100%{transform:translate(4%,-4%) rotate(24deg) scale(1.14)}}
+@keyframes dr2{0%{transform:translate(3%,-2%) rotate(0) scale(1.1)}100%{transform:translate(-5%,4%) rotate(-30deg) scale(.94)}}
+@keyframes bl{0%,100%{opacity:1}50%{opacity:.15}}
+@keyframes rise{0%{transform:translateY(40px);opacity:0}100%{transform:none;opacity:1}}
+@keyframes gl{0%,95%,100%{transform:none;text-shadow:none}96%{transform:translateX(-6px);text-shadow:4px 0 #3DE8FF,-4px 0 #8A5CFF}97%{transform:translateX(5px) skewX(-6deg);text-shadow:-4px 0 #3DE8FF,4px 0 #8A5CFF}98%{transform:none;text-shadow:none}}
+@keyframes bg{to{background-position:200% 0}}
+@keyframes ph{0%{left:0}100%{left:100%}}
+.rec{display:inline-flex;align-items:center;gap:7px}
+.rec::before{content:"";width:8px;height:8px;border-radius:50%;background:#FF3B3B;box-shadow:0 0 10px #FF3B3B;animation:bl 1.6s steps(1) infinite}
+
+/* visor: cantos de câmera */
+.vf{position:relative}
+.vf::before,.vf::after,.vf>.c1,.vf>.c2{content:"";position:absolute;width:16px;height:16px;border:2px solid var(--ink);opacity:.75;pointer-events:none}
+.vf::before{left:10px;top:10px;border-width:2px 0 0 2px}
+.vf::after{right:10px;bottom:10px;border-width:0 2px 2px 0}
+.vf>.c1{right:10px;top:10px;border-width:2px 2px 0 0}
+.vf>.c2{left:10px;bottom:10px;border-width:0 0 2px 2px}
+
+/* ENTRADA */
+#auth{position:relative;z-index:1;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 22px) clamp(20px,6vw,56px) calc(env(safe-area-inset-bottom) + 28px)}
+.atop{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.ahero{flex:1;display:flex;flex-direction:column;justify-content:center;max-width:560px;width:100%;margin:0 auto;padding:36px 0 20px}
+.ahero .k{animation:rise .9s cubic-bezier(.2,.8,.2,1) both}
+.ahero .d1{animation-delay:.08s}.ahero .d2{animation-delay:.16s}.ahero .d3{animation-delay:.24s}
+.big-t{font-size:clamp(52px,17vw,104px);margin:14px 0 12px}
+.big-t span{display:block}
+.gl{animation:gl 7s steps(1) infinite}
+.lede{color:var(--body);font-size:clamp(16px,4.2vw,19px);line-height:1.5;max-width:30ch;margin:0 0 26px}
+.tl{position:relative;height:46px;margin:0 0 26px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.tl i{position:absolute;top:8px;height:28px;border-radius:3px;background:var(--grad);opacity:.85}
+.tl b{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--ink);animation:ph 9s linear infinite}
+.tl b::before{content:"";position:absolute;left:-6px;top:-4px;width:14px;height:12px;background:var(--ink);border-radius:2px 2px 7px 7px}
+.panel{background:rgba(15,15,16,.78);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:8px;padding:30px 22px 22px}
+.afoot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding-top:16px;margin-top:22px}
+
+/* APP */
+.wrap{position:relative;z-index:1;max-width:720px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 104px)}
+.bar-top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:16px;margin-bottom:18px;border-bottom:1px solid var(--line)}
+.card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+.kpi{padding:14px}
+.kpi .big{font-family:Unbounded,sans-serif;font-weight:800;font-size:clamp(18px,5.4vw,26px);line-height:1.1;white-space:nowrap;margin:6px 0 4px}
+.kpi .lab{font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-top:8px}
+.hero .big{font-family:Unbounded,sans-serif;font-weight:800;font-size:clamp(46px,15vw,84px);line-height:.95;letter-spacing:-.02em}
+.wave{display:flex;align-items:flex-end;gap:6px;height:128px;margin-top:20px;padding-top:6px}
+.wave i{flex:1;border-radius:3px;min-height:4px;background:var(--line);transition:height .6s cubic-bezier(.2,.8,.2,1)}
+.days{display:flex;justify-content:space-between;margin-top:8px;font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
 .days span{flex:1;text-align:center}
-.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
 .row .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.row .t{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mut)}
-.bar{height:6px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}
-.bar b{display:block;height:100%;border-radius:3px}
-.dot{width:10px;height:10px;border-radius:50%;flex:none}
-.legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:13px;color:var(--mut);margin-top:10px}
+.row .t{font-family:"JetBrains Mono",monospace;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mut)}
+.bar{height:4px;border-radius:2px;background:#1B1B1D;margin-top:8px;overflow:hidden}
+.bar b{display:block;height:100%;border-radius:2px}
+.dot{width:9px;height:9px;border-radius:50%;flex:none}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--mut);margin-top:14px}
 .legend span{display:flex;align-items:center;gap:6px}
-button,.btn{font:600 16px Inter,sans-serif;border:0;border-radius:12px;min-height:46px;padding:0 18px;background:var(--red);color:#fff;cursor:pointer}
-button.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
-button.x{background:transparent;color:var(--mut);min-height:40px;padding:0 10px;font-size:20px}
-button:disabled{opacity:.5}
-button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--red);outline-offset:2px}
-input,textarea{font:16px Inter,sans-serif;width:100%;background:#0f0f12;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-textarea{min-height:96px;resize:vertical}
-label{display:block;font-size:13px;color:var(--mut);margin:12px 0 6px}
-.line{display:flex;gap:8px;align-items:center}
+.line{display:flex;gap:10px;align-items:center}
 .line>*{flex:1}
-.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(11,11,13,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-.tabs button{flex:1;background:none;color:var(--mut);border-radius:0;font-size:13px;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(10,10,11,.86);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.tabs button{flex:1;background:none;border:0;color:var(--mut);border-radius:0;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;font:500 10.5px "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;position:relative}
 .tabs button svg{width:22px;height:22px}
 .tabs button.on{color:var(--ink)}
-.tabs button.on svg{color:var(--red)}
-.view{display:none}.view.on{display:block}
-.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.daynav{display:flex;align-items:center;gap:4px}
-.daynav button{min-height:40px;padding:0 12px}
-.code{font:800 38px/1 Archivo,monospace;letter-spacing:.12em;text-align:center;padding:18px 0}
-.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translate(-50%,-140%);background:#1d1d21;border:1px solid var(--line);border-left:4px solid var(--red);padding:12px 16px;border-radius:12px;z-index:9;max-width:92vw;transition:transform .35s ease;font-size:15px}
+.tabs button.on::before{content:"";position:absolute;top:-1px;left:28%;right:28%;height:2px;background:var(--grad)}
+.tabs button.on svg{color:var(--cy)}
+.view{display:none}.view.on{display:block;animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-bottom:16px}
+.daynav{display:flex;align-items:center;gap:6px}
+
+/* controles */
+button,.btn{font:600 16px Inter,sans-serif;border:0;border-radius:999px;min-height:48px;padding:0 24px;background:var(--ink);color:var(--bg);cursor:pointer;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+button:hover:not(:disabled){background:linear-gradient(100deg,#3DE8FF,#2F4BFF,#8A5CFF,#3DE8FF);background-size:250% 100%;color:var(--ink);animation:bg 1.4s linear infinite}
+button:active{transform:scale(.97)}
+button.ghost{background:transparent;border:1px solid var(--line2);color:var(--ink);font:500 12px "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase}
+button.ghost:hover:not(:disabled){animation:none;background:transparent;border-color:var(--ink)}
+.line button.ghost{padding:0 12px;white-space:nowrap;letter-spacing:.1em}
+.daynav button{min-height:44px;min-width:44px;padding:0 14px;font-size:18px}
+button.x{background:transparent;color:var(--mut);min-height:44px;min-width:44px;padding:0 10px;font-size:20px;font-weight:400;border-radius:8px}
+button.x:hover:not(:disabled){animation:none;background:#1B1B1D;color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+input,textarea{font:16px Inter,sans-serif;width:100%;background:#0A0A0B;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:13px 14px;transition:border-color .2s}
+input:focus,textarea:focus{border-color:var(--line2)}
+textarea{min-height:110px;resize:vertical}
+label{display:block;font:500 11px "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin:16px 0 8px}
+.code{font:800 40px/1 Unbounded,sans-serif;letter-spacing:.1em;text-align:center;padding:22px 0;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translate(-50%,-160%);background:rgba(15,15,16,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);padding:13px 18px 13px 20px;border-radius:8px;z-index:9;max-width:92vw;transition:transform .4s cubic-bezier(.2,.8,.2,1);font-size:15px;overflow:hidden}
+.toast::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--grad)}
 .toast.on{transform:translate(-50%,0)}
 .done .n{text-decoration:line-through;color:var(--mut)}
-.chk{width:26px;height:26px;border-radius:8px;border:2px solid var(--line);background:none;min-height:0;padding:0;flex:none}
-.chk.on{background:var(--red);border-color:var(--red)}
-.pill{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 8px;color:var(--mut);white-space:nowrap}
-.empty{color:var(--mut);padding:14px 0;font-size:15px}
-#auth{max-width:420px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 48px) 20px 40px}
-.err{color:#ff8a80;font-size:14px;min-height:20px;margin-top:10px}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.chk{width:28px;height:28px;border-radius:6px;border:2px solid var(--line2);background:none;min-height:0;padding:0;flex:none}
+.chk:hover:not(:disabled){animation:none;background:none;border-color:var(--ink)}
+.chk.on,.chk.on:hover:not(:disabled){background:var(--grad);border-color:transparent}
+.pill{font:500 10.5px "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--line2);border-radius:99px;padding:3px 9px;color:var(--mut);white-space:nowrap}
+.empty{color:var(--mut);padding:16px 0;font-size:15px}
+.err{color:#FF8A8A;font-size:14px;min-height:20px;margin-top:12px}
+.err.ok{color:var(--cy)}
+.steps{margin:0 0 6px;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:12px;padding:8px 0;color:var(--body)}
+.steps li::before{content:"0" counter(s);font:500 12px "JetBrains Mono",monospace;color:var(--cy);padding-top:3px}
+@media (max-width:380px){.grid3{grid-template-columns:1fr 1fr}.grid3 .kpi:last-child{grid-column:span 2}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<div class="fx" aria-hidden="true">
+  <div class="blob"><i class="a"></i><i class="b"></i></div>
+  <svg class="grain"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="3" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1.7 0 0 0 -.75"/></filter><rect width="100%" height="100%" filter="url(#n)"/></svg>
+</div>
 <div id="toast" class="toast" role="status"></div>
 
 <section id="auth" hidden>
-  <div class="wave" style="height:70px;margin:0 0 22px" aria-hidden="true"><i style="height:30%;background:var(--red)"></i><i style="height:60%;background:var(--red)"></i><i style="height:100%;background:var(--red)"></i><i style="height:75%;background:var(--red)"></i><i style="height:45%;background:var(--red)"></i><i style="height:20%;background:var(--red)"></i></div>
-  <h1>LIFE OS</h1>
-  <p class="mut">Seu tempo, suas ideias e suas edições — sincronizado com o LZN DOT do Mac.</p>
-  <form id="authForm">
-    <label for="em">E-mail</label><input id="em" type="email" autocomplete="email" required>
-    <label for="pw">Senha</label><input id="pw" type="password" autocomplete="current-password" minlength="6" required>
-    <div class="line" style="margin-top:18px"><button type="submit" id="bIn">Entrar</button><button type="button" class="ghost" id="bUp">Criar conta</button></div>
-    <button type="button" class="ghost" id="bForgot" style="width:100%;margin-top:10px">Esqueci a senha</button>
-    <div class="err" id="authErr"></div>
-  </form>
-  <form id="newPwForm" hidden>
-    <p class="mut">Escolha a nova senha da sua conta.</p>
-    <label for="pw2">Nova senha</label><input id="pw2" type="password" autocomplete="new-password" minlength="6" required>
-    <div class="line" style="margin-top:18px"><button type="submit" id="bNewPw">Salvar nova senha</button></div>
-    <div class="err" id="newPwErr"></div>
-  </form>
+  <div class="atop">
+    <svg role="img" aria-label="LZN Films" viewBox="26 26 486 226" width="92" height="43" fill="currentColor" style="color:var(--ink);display:block"><ellipse cx="269.2" cy="139.15" rx="236.2" ry="106.35" fill="none" stroke="currentColor" stroke-width="7"/><path d="M 70.875 188.5625 L 173.695312 188.5625 L 178.53125 165.824219 L 103.390625 165.824219 L 119.570312 89.695312 L 91.886719 89.695312 Z"/><path d="M 208.554688 89.695312 L 331.148438 89.695312 L 326.316406 112.433594 L 239.828125 165.824219 L 314.96875 165.824219 L 310.136719 188.5625 L 187.539062 188.5625 L 192.371094 165.824219 L 278.859375 112.433594 L 203.71875 112.433594 Z"/><path d="M 323.976562 188.5625 L 344.992188 89.695312 L 381.574219 89.695312 L 425.65625 156.726562 L 439.90625 89.695312 L 467.589844 89.695312 L 446.574219 188.5625 L 409.992188 188.5625 L 365.910156 121.53125 L 351.660156 188.5625 Z"/></svg>
+    <span class="mono rec" style="color:var(--ink)">REC</span>
+  </div>
+  <div class="ahero">
+    <div class="mono k">LZN FILMS® — SISTEMA PESSOAL</div>
+    <div class="disp big-t k d1"><span class="gl">LIFE</span><span>OS.</span></div>
+    <p class="lede k d2">Seu tempo, suas ideias e suas edições — o dia inteiro numa timeline.</p>
+    <div class="tl k d2" aria-hidden="true"><i style="left:0;width:18%"></i><i style="left:20%;width:31%"></i><i style="left:53%;width:14%"></i><i style="left:69%;width:29%"></i><b></b></div>
+    <div class="panel vf k d3"><span class="c1"></span><span class="c2"></span>
+      <form id="authForm">
+        <label for="em" style="margin-top:0">E-mail</label><input id="em" type="email" autocomplete="email" required>
+        <label for="pw">Senha</label><input id="pw" type="password" autocomplete="current-password" minlength="6" required>
+        <div class="line" style="margin-top:22px"><button type="submit" id="bIn">Entrar</button><button type="button" class="ghost" id="bUp">Criar conta</button></div>
+        <button type="button" class="ghost" id="bForgot" style="width:100%;margin-top:10px">Esqueci a senha</button>
+        <div class="err" id="authErr" role="alert"></div>
+      </form>
+      <form id="newPwForm" hidden>
+        <div class="mono" style="color:var(--cy)">Nova senha</div>
+        <p style="color:var(--body);margin:8px 0 0">Escolha a nova senha da sua conta.</p>
+        <label for="pw2">Nova senha</label><input id="pw2" type="password" autocomplete="new-password" minlength="6" required>
+        <div class="line" style="margin-top:22px"><button type="submit" id="bNewPw">Salvar nova senha</button></div>
+        <div class="err" id="newPwErr" role="alert"></div>
+      </form>
+    </div>
+  </div>
+  <div class="afoot mono"><span>LIFE OS · TIMELINE 01</span><span class="tc">00:00:00:00</span></div>
 </section>
 
 <main id="app" class="wrap" hidden>
+  <div class="bar-top">
+    <svg role="img" aria-label="LZN Films" viewBox="26 26 486 226" width="70" height="33" fill="currentColor" style="color:var(--ink);display:block;flex:none"><ellipse cx="269.2" cy="139.15" rx="236.2" ry="106.35" fill="none" stroke="currentColor" stroke-width="7"/><path d="M 70.875 188.5625 L 173.695312 188.5625 L 178.53125 165.824219 L 103.390625 165.824219 L 119.570312 89.695312 L 91.886719 89.695312 Z"/><path d="M 208.554688 89.695312 L 331.148438 89.695312 L 326.316406 112.433594 L 239.828125 165.824219 L 314.96875 165.824219 L 310.136719 188.5625 L 187.539062 188.5625 L 192.371094 165.824219 L 278.859375 112.433594 L 203.71875 112.433594 Z"/><path d="M 323.976562 188.5625 L 344.992188 89.695312 L 381.574219 89.695312 L 425.65625 156.726562 L 439.90625 89.695312 L 467.589844 89.695312 L 446.574219 188.5625 L 409.992188 188.5625 L 365.910156 121.53125 L 351.660156 188.5625 Z"/></svg>
+    <span class="mono rec" style="color:var(--ink)"><span class="tc">00:00:00:00</span></span>
+  </div>
+
   <!-- HOJE -->
   <section class="view on" id="v-hoje">
     <div class="top">
-      <div><div class="mut sm" id="dLabel">Hoje</div><h1>Seu dia</h1></div>
+      <div><div class="mono" id="dLabel">Hoje</div><h1>Seu dia</h1></div>
       <div class="daynav"><button class="ghost" id="dPrev" aria-label="Dia anterior">‹</button><button class="ghost" id="dNext" aria-label="Próximo dia">›</button></div>
     </div>
-    <div class="card" style="margin-top:14px">
-      <div class="hero"><div><div class="mut sm">Tempo ativo no Mac</div><div class="big" id="kActive">0min</div></div><div class="mut sm" style="text-align:right">Maior foco<br><b id="kFocus" style="color:var(--ink)">0min</b></div></div>
+    <div class="card vf" style="padding:22px 20px 18px"><span class="c1"></span><span class="c2"></span>
+      <div class="hero"><div><div class="mono">Tempo ativo no Mac</div><div class="big" id="kActive">0min</div></div><div class="mono" style="text-align:right">Maior foco<br><b id="kFocus" style="color:var(--ink);font:800 18px Unbounded,sans-serif;letter-spacing:0">0min</b></div></div>
       <div class="wave" id="wave" aria-label="Últimos 7 dias"></div>
       <div class="days" id="waveDays"></div>
       <div class="legend" id="legend"></div>
@@ -126,17 +212,16 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 6px}
     <div class="card" id="appList"></div>
     <h2>Edição</h2>
     <div class="card" id="editList"></div>
-    <p class="mut sm" id="syncInfo" style="margin-top:18px"></p>
+    <p class="mono" id="syncInfo" style="margin-top:22px;font-size:11px;line-height:1.7"></p>
   </section>
 
   <!-- IDEIAS -->
   <section class="view" id="v-ideias">
-    <h1>Ideias</h1>
-    <p class="mut" id="ideaCount">—</p>
-    <form id="ideaForm" class="card">
-      <label for="ideaTxt" style="margin-top:0">Nova ideia</label>
+    <div class="top"><div><div class="mono" id="ideaCount">—</div><h1>Ideias</h1></div></div>
+    <form id="ideaForm" class="card vf"><span class="c1"></span><span class="c2"></span>
+      <label for="ideaTxt" style="margin-top:4px">Nova ideia</label>
       <textarea id="ideaTxt" maxlength="2000" placeholder="Um take, um roteiro, um projeto…" required></textarea>
-      <div class="line" style="margin-top:10px"><button type="submit">Guardar ideia</button></div>
+      <div class="line" style="margin-top:14px"><button type="submit">Guardar ideia</button></div>
     </form>
     <h2>Todas</h2>
     <div class="card" id="ideaList"></div>
@@ -144,27 +229,26 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 6px}
 
   <!-- AGENDA -->
   <section class="view" id="v-agenda">
-    <h1>Agenda de hoje</h1>
-    <p class="mut" id="planInfo">—</p>
-    <form id="itemForm" class="card">
-      <label for="itTitle" style="margin-top:0">O que fazer</label>
+    <div class="top"><div><div class="mono" id="planInfo">—</div><h1>Agenda de hoje</h1></div></div>
+    <form id="itemForm" class="card vf"><span class="c1"></span><span class="c2"></span>
+      <label for="itTitle" style="margin-top:4px">O que fazer</label>
       <input id="itTitle" maxlength="120" placeholder="Ex.: Editar MOBI — rough cut" required>
       <div class="line"><div><label for="itTime">Começa</label><input id="itTime" type="time"></div><div><label for="itDur">Duração (min)</label><input id="itDur" type="number" min="5" max="720" step="5" value="60"></div></div>
-      <div class="line" style="margin-top:12px"><button type="submit">Adicionar</button></div>
+      <div class="line" style="margin-top:16px"><button type="submit">Adicionar</button></div>
     </form>
-    <div class="card" id="itemList" style="margin-top:14px"></div>
+    <div class="card" id="itemList" style="margin-top:12px"></div>
     <div class="line" style="margin-top:14px"><button id="bApprove">Aprovar o dia → avisos no Mac</button></div>
   </section>
 
   <!-- MAC -->
   <section class="view" id="v-mac">
-    <h1>Conectar o Mac</h1>
-    <p class="mut">O LZN DOT mede o tempo em cada app (DaVinci, Claude, ChatGPT…), guarda suas ideias e mostra os avisos da agenda. Conecte uma vez:</p>
-    <div class="card">
-      <ol class="mut" style="padding-left:20px;margin:0 0 12px">
-        <li>Toque em <b style="color:var(--ink)">Gerar código</b>.</li>
-        <li>No Mac, clique no LZN DOT → <b style="color:var(--ink)">Conectar ao LIFE OS…</b></li>
-        <li>Digite o código (vale 10 minutos).</li>
+    <div class="top"><div><div class="mono">LZN DOT</div><h1>Conectar o Mac</h1></div></div>
+    <p style="color:var(--body);margin:0 0 18px">O LZN DOT mede o tempo em cada app (DaVinci, Claude, ChatGPT…), guarda suas ideias e mostra os avisos da agenda. Conecte uma vez:</p>
+    <div class="card vf"><span class="c1"></span><span class="c2"></span>
+      <ol class="steps">
+        <li><span>Toque em <b style="color:var(--ink)">Gerar código</b>.</span></li>
+        <li><span>No Mac, clique no LZN DOT → <b style="color:var(--ink)">Conectar ao LIFE OS…</b></span></li>
+        <li><span>Digite o código (vale 10 minutos).</span></li>
       </ol>
       <div class="code" id="pairCode" hidden></div>
       <button id="bCode" style="width:100%">Gerar código</button>
@@ -172,17 +256,24 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 6px}
     <h2>Aparelhos conectados</h2>
     <div class="card" id="devList"></div>
     <h2>Conta</h2>
-    <div class="card"><div class="mut sm" id="who"></div><div class="line" style="margin-top:12px"><button class="ghost" id="bOut">Sair</button></div></div>
+    <div class="card"><div class="mono" id="who" style="text-transform:none;letter-spacing:.04em;font-size:13px"></div><div class="line" style="margin-top:14px"><button class="ghost" id="bOut">Sair</button></div></div>
   </section>
 </main>
 
 <nav class="tabs" id="tabs" hidden>
-  <button class="on" data-v="hoje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 21V3M16 17V7M20 13v-2"/></svg>Hoje</button>
-  <button data-v="ideias"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>Ideias</button>
-  <button data-v="agenda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda</button>
-  <button data-v="mac"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Mac</button>
+  <button class="on" data-v="hoje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 14v-4M8 18V6M12 21V3M16 17V7M20 13v-2"/></svg>Hoje</button>
+  <button data-v="ideias"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>Ideias</button>
+  <button data-v="agenda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda</button>
+  <button data-v="mac"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Mac</button>
 </nav>
 
+<script>
+{ // timecode ao vivo (HH:MM:SS:frames a 24 fps)
+  const p = (n) => String(n).padStart(2, "0");
+  const tick = () => { const d = new Date(); const tc = `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}:${p(Math.floor(d.getMilliseconds() / 41.67))}`; document.querySelectorAll(".tc").forEach((e) => (e.textContent = tc)); };
+  tick(); setInterval(tick, 1000 / 12);
+}
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
@@ -213,7 +304,7 @@ function authMsg(e) {
   return e?.message || "Algo deu errado. Tente de novo.";
 }
 $("authForm").addEventListener("submit", async (ev) => {
-  ev.preventDefault(); $("authErr").textContent = ""; $("bIn").disabled = true;
+  ev.preventDefault(); $("authErr").classList.remove("ok"); $("authErr").textContent = ""; $("bIn").disabled = true;
   const { error } = await sb.auth.signInWithPassword({ email: $("em").value.trim(), password: $("pw").value });
   $("bIn").disabled = false;
   if (error) $("authErr").textContent = authMsg(error);
@@ -235,7 +326,7 @@ $("bForgot").addEventListener("click", async () => {
   $("bForgot").disabled = true;
   const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.href.split("#")[0] });
   $("bForgot").disabled = false;
-  $("authErr").textContent = error ? authMsg(error) : "Pronto! Abra o e-mail que enviamos e toque no link para criar a nova senha.";
+  $("authErr").classList.toggle("ok", !error); $("authErr").textContent = error ? authMsg(error) : "Pronto! Abra o e-mail que enviamos e toque no link para criar a nova senha.";
 });
 let recovering = false;
 $("newPwForm").addEventListener("submit", async (ev) => {
