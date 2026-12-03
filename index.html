@@ -323,6 +323,10 @@ details.add[open]>summary{border-style:solid;color:var(--ink);margin-bottom:10px
       <form id="nameForm" class="line" style="margin-top:14px" hidden><input id="nameIn" maxlength="40" placeholder="Como quer ser chamado?" aria-label="Seu nome"><button type="submit" class="sb pri" style="flex:none">Salvar</button></form>
     </div>
     <button class="cta" data-go="agenda" data-focus="aiTxt"><span class="o"></span><span>Montar meu dia com a Life AI<small>Conte o que precisa fazer — ela organiza os horários.</small></span></button>
+    <form id="quickIn" class="card vf" style="margin-top:12px"><span class="c1"></span><span class="c2"></span>
+      <div class="line" style="align-items:flex-end"><div><label for="qAmt" style="margin-top:0">Quanto entrou hoje? (R$)</label><input id="qAmt" inputmode="decimal" placeholder="0,00" required></div><div><label for="qNote" style="margin-top:0">De quê (opcional)</label><input id="qNote" maxlength="200" placeholder="Cliente, projeto…"></div><button type="submit" style="flex:0 0 auto">Salvar entrada</button></div>
+      <div class="mono" id="qInfo" style="margin-top:12px;text-transform:none;letter-spacing:.04em;font-size:12.5px"></div>
+    </form>
     <h2>Seu panorama</h2>
     <div class="pano" id="pano"></div>
     <h2>Hábitos de hoje</h2>
@@ -361,8 +365,8 @@ details.add[open]>summary{border-style:solid;color:var(--ink);margin-bottom:10px
         <div><div class="mono" style="color:var(--cy)">Life AI</div><div style="font-weight:600;font-size:17px;margin-top:2px">Conte seu dia</div><div class="mut sm" id="micState">Fale ou escreva — eu monto a rotina.</div></div>
       </div>
       <label for="aiTxt">O que você precisa fazer hoje?</label>
-      <textarea id="aiTxt" maxlength="2000" placeholder="Ex.: reunião às 10h com cliente, editar MOBI 3h, almoço 12h30, academia às 18h, ler 30min"></textarea>
-      <div class="acts"><button class="sb pri" id="bPlan">Montar rotina</button><button class="sb" id="bExample">Usar exemplo</button></div>
+      <textarea id="aiTxt" maxlength="2000" placeholder="Escreva ou fale: o que precisa fazer, com horário ou duração se souber"></textarea>
+      <div class="acts"><button class="sb pri" id="bPlan">Montar rotina</button></div>
       <div id="propBox" hidden>
         <h2 style="margin-top:22px">Proposta</h2>
         <div id="propList"></div>
@@ -376,7 +380,7 @@ details.add[open]>summary{border-style:solid;color:var(--ink);margin-bottom:10px
     <details class="add"><summary>+ Adicionar item</summary>
       <form id="itemForm" class="card">
         <label for="itTitle" style="margin-top:0">O que fazer</label>
-        <input id="itTitle" maxlength="120" placeholder="Ex.: Editar MOBI — rough cut" required>
+        <input id="itTitle" maxlength="120" placeholder="O que fazer" required>
         <div class="line"><div><label for="itTime">Começa</label><input id="itTime" type="time"></div><div><label for="itDur">Duração (min)</label><input id="itDur" type="number" min="5" max="720" step="5" value="60"></div></div>
         <div class="line" style="margin-top:16px"><button type="submit">Adicionar</button></div>
       </form>
@@ -398,7 +402,7 @@ details.add[open]>summary{border-style:solid;color:var(--ink);margin-bottom:10px
     <div class="card" id="goalList"></div>
     <details class="add"><summary>+ Nova meta</summary>
       <form id="goalForm" class="card">
-        <label for="gTitle" style="margin-top:0">Meta</label><input id="gTitle" maxlength="120" required placeholder="Ex.: Fechar 4 filmes de lançamento">
+        <label for="gTitle" style="margin-top:0">Meta</label><input id="gTitle" maxlength="120" required placeholder="Nome da meta">
         <div class="line"><div><label for="gTarget">Alvo</label><input id="gTarget" type="number" min="1" step="any" value="100" required></div><div><label for="gUnit">Unidade</label><input id="gUnit" maxlength="20" value="%" required></div></div>
         <div class="line"><div><label for="gDue">Prazo</label><input id="gDue" type="date"></div><div><label for="gCur">Já tenho</label><input id="gCur" type="number" min="0" step="any" value="0"></div></div>
         <label for="gNote">Por quê (opcional)</label><input id="gNote" maxlength="300">
@@ -415,7 +419,7 @@ details.add[open]>summary{border-style:solid;color:var(--ink);margin-bottom:10px
     <div class="card" id="habList"></div>
     <details class="add"><summary>+ Novo hábito</summary>
       <form id="habForm" class="card">
-        <div class="line"><div style="flex:0 0 76px"><label for="hEmoji" style="margin-top:0">Ícone</label><input id="hEmoji" maxlength="8" placeholder="📖"></div><div><label for="hTitle" style="margin-top:0">Hábito</label><input id="hTitle" maxlength="80" required placeholder="Ex.: Ler 20 páginas"></div></div>
+        <div class="line"><div style="flex:0 0 76px"><label for="hEmoji" style="margin-top:0">Ícone</label><input id="hEmoji" maxlength="8" placeholder="✓"></div><div><label for="hTitle" style="margin-top:0">Hábito</label><input id="hTitle" maxlength="80" required placeholder="Nome do hábito"></div></div>
         <label for="hPer">Vezes por semana</label><select id="hPer"><option>7</option><option>6</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select>
         <div class="line" style="margin-top:16px"><button type="submit">Criar hábito</button></div>
       </form>
@@ -449,9 +453,9 @@ details.add[open]>summary{border-style:solid;color:var(--ink);margin-bottom:10px
     </div>
     <details class="add" open><summary>+ Registrar</summary>
       <form id="finForm" class="card">
-        <div class="seg" id="finKind"><button type="button" data-k="despesa" class="on">Saída</button><button type="button" data-k="receita">Entrada</button></div>
+        <div class="seg" id="finKind"><button type="button" data-k="receita" class="on">Entrada</button><button type="button" data-k="despesa">Saída</button></div>
         <div class="line"><div><label for="fAmt">Valor (R$)</label><input id="fAmt" inputmode="decimal" required placeholder="0,00"></div><div><label for="fDate">Data</label><input id="fDate" type="date" required></div></div>
-        <label for="fCat">Categoria</label><input id="fCat" maxlength="40" list="catList" placeholder="Ex.: Equipamento"><datalist id="catList"></datalist>
+        <label for="fCat">Categoria</label><input id="fCat" maxlength="40" list="catList" placeholder="Categoria"><datalist id="catList"></datalist>
         <label for="fNote">Nota (opcional)</label><input id="fNote" maxlength="200">
         <div class="line" style="margin-top:16px"><button type="submit">Salvar</button></div>
       </form>
@@ -551,7 +555,7 @@ const dshort = (s) => new Date(s + (s.length === 10 ? "T12:00" : "")).toLocaleDa
 const WD = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const WD1 = ["D", "S", "T", "Q", "Q", "S", "S"];
 let user = null, day = new Date(), lastIdeaIds = null, timer = null;
-const S = { prefs: {}, goals: [], books: [], habits: [], checks: [], fin: [], health: [], items: [], plan: null, finKind: "despesa", finPeriod: "mes", proposal: [] };
+const S = { prefs: {}, goals: [], books: [], habits: [], checks: [], fin: [], health: [], items: [], plan: null, finKind: "receita", finPeriod: "mes", proposal: [] };
 
 let tT;
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(tT); tT = setTimeout(() => t.classList.remove("on"), 3800); }
@@ -721,8 +725,23 @@ function renderPano() {
     `<button class="tile" data-go="financas"><div class="tt"><span>Finanças</span><span>mês</span></div><div class="tv ${fin < 0 ? "neg" : ""}">${month.length ? brl(fin) : "—"}</div><div class="ts">${month.length ? "sobrou no mês" : "Registre entradas e saídas"}</div></button>`,
     `<button class="tile" data-go="saude"><div class="tt"><span>Saúde</span></div><div class="tv">${nf(water)} L</div><div class="ts">água hoje${sleep ? ` · sono ${nf(sleep.value)}h` : ""}</div></button>`,
   ].join("");
+  const inToday = S.fin.filter((f) => f.kind === "receita" && f.occurred_on === today).reduce((t, f) => t + +f.amount_cents, 0);
+  const inMonth = month.filter((f) => f.kind === "receita").reduce((t, f) => t + +f.amount_cents, 0);
+  $("qInfo").textContent = `Hoje: ${brl(inToday)} · No mês: ${brl(inMonth)}`;
   $("habToday").innerHTML = hab.length ? hab.map((h) => { const on = S.checks.some((c) => c.habit_id === h.id && c.day === today); return `<button class="chip ${on ? "on" : ""}" data-hab="${h.id}" data-day="${today}" aria-pressed="${on}">${h.emoji ? esc(h.emoji) + " " : ""}${esc(h.title)}</button>`; }).join("") : `<div class="empty" style="padding:4px 0">Nenhum hábito ainda. <a href="#habitos" data-go="habitos">Criar</a></div>`;
 }
+
+
+$("quickIn").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const cents = Math.round(num($("qAmt").value) * 100);
+  if (!(cents > 0)) return toast("Digite um valor maior que zero");
+  $("quickIn").querySelector("button").disabled = true;
+  const { error } = await sb.from("fin_entries").insert({ kind: "receita", amount_cents: cents, category: "Entrada", note: $("qNote").value.trim() || null, occurred_on: ymd(new Date()) });
+  $("quickIn").querySelector("button").disabled = false;
+  if (error) return toast("Não salvou: " + error.message);
+  $("qAmt").value = ""; $("qNote").value = ""; toast("✓ Entrada salva: " + brl(cents)); loadFin();
+});
 
 /* ---------- TEMPO NO MAC ---------- */
 $("dPrev").addEventListener("click", () => { day = addDays(day, -1); loadDay(); });
@@ -905,7 +924,6 @@ function renderProposal() {
   const missing = S.habits.filter((h) => !S.checks.some((c) => c.habit_id === h.id && c.day === today) && !S.proposal.some((p) => p.title === h.title));
   $("propHabits").innerHTML = missing.length ? `<span class="mut sm" style="width:100%">Encaixar hábitos de hoje?</span>` + missing.map((h) => `<button class="chip" data-addhab="${h.id}">+ ${h.emoji ? esc(h.emoji) + " " : ""}${esc(h.title)}</button>`).join("") : "";
 }
-$("bExample").addEventListener("click", () => { $("aiTxt").value = "Reunião com cliente às 10h, editar MOBI 3h, almoço 12h30, responder e-mails, academia às 18h, ler 30min à noite"; $("bPlan").click(); });
 $("bPlan").addEventListener("click", () => {
   const t = $("aiTxt").value.trim();
   if (!t) { $("aiTxt").focus(); return toast("Conte primeiro o que precisa fazer"); }
