@@ -260,11 +260,14 @@ details.add[open]>summary{border-style:solid;color:var(--ink);margin-bottom:10px
 .prop:last-child{border-bottom:0}
 .prop input[type=time]{flex:0 0 104px;width:104px;padding:8px;font:500 14px "JetBrains Mono",monospace}
 .prop input.pt{flex:1 1 90px;width:auto;padding:8px 10px;font-size:15px}
-.step{display:flex;align-items:center;gap:6px;flex:1 0 auto;justify-content:flex-end;font:500 12px "JetBrains Mono",monospace;color:var(--mut);white-space:nowrap;margin-left:auto}
+.step{display:flex;align-items:center;gap:6px;font:500 12px "JetBrains Mono",monospace;color:var(--mut);white-space:nowrap;margin-left:auto}
 .step button{min-height:32px;min-width:32px;padding:0;border-radius:6px;background:#141416;border:1px solid var(--line);color:var(--ink);font:600 15px Inter,sans-serif}
 .step button:hover:not(:disabled){animation:none;background:#1B1B1D;color:var(--ink)}
 @media (max-width:959px){.tabs button{letter-spacing:.04em;font-size:10px}}
 .line button.ghost{letter-spacing:.06em;font-size:11px}
+.agl{display:flex;align-items:center;gap:10px}
+.agl .t{min-width:46px}
+.ags{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 0 38px;font:500 12.5px "JetBrains Mono",monospace}
 .now{display:flex;align-items:center;gap:10px;padding:6px 0;font:500 10.5px "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--cy)}
 .now::after{content:"";flex:1;height:1px;background:var(--grad)}
 </style>
@@ -833,18 +836,34 @@ async function loadAgenda() {
   $("planInfo").textContent = !plan ? "Nada planejado ainda" : plan.status === "aprovado" ? "Dia aprovado ✓ — o LZN DOT avisa no Mac" : "Rascunho — aprove para os avisos no Mac";
   $("bApprove").hidden = !plan || plan.status === "aprovado";
   S.items = [];
-  if (plan) { const { data } = await sb.from("plan_items").select("id,title,starts_at,ends_at,done_at").eq("plan_id", plan.id).order("starts_at", { ascending: true, nullsFirst: false }); S.items = data || []; }
+  if (plan) { const { data } = await sb.from("plan_items").select("id,title,starts_at,ends_at,done_at,is_fixed").eq("plan_id", plan.id).order("starts_at", { ascending: true, nullsFirst: false }); S.items = data || []; }
   renderAgenda(); renderPano(); checkReminders();
 }
 function renderAgenda() {
   const hm = (s) => (s ? new Date(s).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—");
   const now = new Date().toISOString(); let nowShown = false; const out = [];
+  const timed = S.items.filter((i) => i.starts_at && i.ends_at), tot = timed.filter((i) => !i.done_at).reduce((t, i) => t + Math.round((Date.parse(i.ends_at) - Date.parse(i.starts_at)) / 60000), 0);
+  if (S.items.length) out.push(`<div class="mono" style="text-transform:none;letter-spacing:.04em;font-size:12.5px;padding-bottom:6px">${S.items.filter((i) => !i.done_at).length} a fazer · ${fmtMin(tot)} de trabalho${timed.length ? ` · termina às ${hm(timed.reduce((m, i) => (i.ends_at > m ? i.ends_at : m), ""))}` : ""}</div>`);
   S.items.forEach((i) => {
     if (!nowShown && i.starts_at && i.starts_at > now) { out.push(`<div class="now">agora · ${hm(now)}</div>`); nowShown = true; }
     const dur = i.starts_at && i.ends_at ? Math.round((Date.parse(i.ends_at) - Date.parse(i.starts_at)) / 60000) : null;
-    out.push(`<div class="row ${i.done_at ? "done" : ""}"><button class="chk ${i.done_at ? "on" : ""}" data-done="${esc(i.id)}" data-v="${i.done_at ? 1 : 0}" aria-label="Concluir ${esc(i.title)}"></button><span class="t" style="min-width:48px">${hm(i.starts_at)}</span><span class="n" style="white-space:normal">${esc(i.title)}${dur ? `<span class="mut sm"> · ${dur} min</span>` : ""}</span><button class="x" data-rm="${esc(i.id)}" aria-label="Remover">×</button></div>`);
+    out.push(`<div class="row ${i.done_at ? "done" : ""}" style="display:block"><div class="agl"><button class="chk ${i.done_at ? "on" : ""}" data-done="${esc(i.id)}" data-v="${i.done_at ? 1 : 0}" aria-label="Concluir ${esc(i.title)}"></button><span class="t">${hm(i.starts_at)}</span><span class="n" style="white-space:normal;flex:1">${esc(i.title)}</span><button class="x" data-rm="${esc(i.id)}" aria-label="Remover">×</button></div>${dur ? `<div class="ags"><span class="mut">${hm(i.starts_at)} → ${hm(i.ends_at)}</span><span class="step" style="flex:none;margin:0"><button type="button" data-agst="-15" data-id="${esc(i.id)}" aria-label="Menos 15 minutos">−</button><b style="color:var(--ink);min-width:62px;text-align:center">${dur} min</b><button type="button" data-agst="15" data-id="${esc(i.id)}" aria-label="Mais 15 minutos">+</button></span></div>` : ""}</div>`);
   });
   $("itemList").innerHTML = rows(out, "Nada na agenda ainda. Conte seu dia para a Life AI acima.");
+}
+async function changeItemDur(id, delta) {
+  const base = new Date(); base.setHours(0, 0, 0, 0); const toMin = (s) => Math.round((Date.parse(s) - base) / 60000);
+  const list = S.items.filter((i) => i.starts_at && i.ends_at).map((i) => ({ id: i.id, start: toMin(i.starts_at), dur: toMin(i.ends_at) - toMin(i.starts_at), fixed: !!i.is_fixed, done: !!i.done_at }));
+  const k = list.findIndex((x) => x.id === id); if (k < 0) return;
+  const before = list.map((x) => `${x.start}/${x.dur}`), att = attachedMap(list);
+  list[k].dur = Math.min(720, Math.max(5, list[k].dur + delta)); reflow(list, k, att);
+  const iso = (m) => new Date(base.getTime() + m * 60000).toISOString();
+  const changed = list.filter((x, j) => `${x.start}/${x.dur}` !== before[j]);
+  S.items = S.items.map((i) => { const c = changed.find((x) => x.id === i.id); return c ? { ...i, starts_at: iso(c.start), ends_at: iso(c.start + c.dur) } : i; });
+  renderAgenda(); renderPano();
+  const res = await Promise.all(changed.map((x) => sb.from("plan_items").update({ starts_at: iso(x.start), ends_at: iso(x.start + x.dur) }).eq("id", x.id)));
+  if (res.some((r) => r.error)) { toast("Não salvou a mudança"); loadAgenda(); }
+  else if (changed.length > 1) toast(`↕ ${changed.length - 1} tarefa(s) abaixo ajustada(s)`);
 }
 $("itemForm").addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -860,6 +879,7 @@ $("itemList").addEventListener("click", async (ev) => {
   const d = ev.target.closest("[data-done]"), r = ev.target.closest("[data-rm]");
   if (d) { await sb.from("plan_items").update({ done_at: d.dataset.v === "1" ? null : new Date().toISOString() }).eq("id", d.dataset.done); loadAgenda(); }
   if (r && sure(r, "remover?")) { await sb.from("plan_items").delete().eq("id", r.dataset.rm); loadAgenda(); }
+  const st = ev.target.closest("[data-agst]"); if (st) changeItemDur(st.dataset.id, +st.dataset.agst);
 });
 $("bApprove").addEventListener("click", async () => {
   if (!S.plan) return;
@@ -885,41 +905,78 @@ notifLabel();
 $("bNotif").addEventListener("click", async () => { if ("Notification" in window) { await Notification.requestPermission(); notifLabel(); } });
 
 /* ---------- LIFE AI: montar rotina ---------- */
-const DUR = [[/reuni|call|meet|cliente|briefing/i, 60], [/edit|montag|corte|cor\b|color|finaliz|rough/i, 120], [/render|export|backup|upload/i, 30], [/almo[cç]|janta|caf[eé]/i, 60], [/academia|treino|corr|muscula|yoga/i, 60], [/ler|leitura|livro/i, 30], [/e-?mail|whats|mensag|respond/i, 30], [/grava|filmag|set\b|capta/i, 180], [/roteir|planej|estud/i, 60]];
+const DUR = [[/reuni|call|meet|cliente|briefing|alinhament/i, 60], [/edit|montag|corte|\bcor\b|color|finaliz|rough|tratament|legenda/i, 120], [/render|export|backup|upload|enviar|entreg/i, 30], [/almo[cç]|janta|jantar/i, 60], [/caf[eé]|lanche/i, 20], [/academia|treino|corr|muscula|yoga|bike/i, 60], [/\bler\b|leitura|livro/i, 30], [/e-?mail|whats|mensag|respond|liga[rç]/i, 30], [/grava|filmag|\bset\b|capta|di[aá]ria/i, 180], [/roteir|planej|estud|pesquis|or[cç]amento/i, 60], [/banho|arrumar|deslocament|tr[aâ]nsito|ir para|ir ao|ir na/i, 30]];
 const guessDur = (t) => (DUR.find(([r]) => r.test(t)) || [0, 60])[1];
+const NUMW = { um: 1, uma: 1, dois: 2, duas: 2, "três": 3, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50 };
+const fmtMin = (m) => (m < 60 ? `${m} min` : `${m} min (${Math.floor(m / 60)}h${m % 60 ? pad(m % 60) : ""})`);
 function parseDay(text) {
-  return text.split(/[\n;,]+|\.\s+|\s+(?:e\s+)?depois\s+/i).map((s) => s.trim()).filter((s) => s.length > 1).map((p) => {
+  let T = " " + text.replace(/\s+/g, " ") + " ";
+  T = T.replace(/\s(uma|um|duas|dois|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|quinze|vinte|trinta|quarenta|cinquenta)\s+(?=(horas?|minutos?|min)\b)/gi, (m0, w) => " " + NUMW[w.toLowerCase()] + " ")
+       .replace(/\shora e meia/gi, " 90 min ").replace(/\smeia hora/gi, " 30 min ").replace(/(\d+)\s*horas? e meia/gi, (m0, h) => ` ${h * 60 + 30} min `)
+       .replace(/\sao meio[- ]dia(?: e meia)?|\smeio[- ]dia(?: e meia)?/gi, (m0) => (/meia/i.test(m0) ? " às 12h30 " : " às 12h "));
+  const parts = T.split(/[\n;,]+|\.\s+|\s+(?:e\s+)?(?:depois|ent[aã]o|em seguida|a[ií])\s+|\s+e\s+(?=[a-zà-ú]{2,}(?:ar|er|ir|or)\b)/i).map((x) => x.trim()).filter((x) => x.length > 1);
+  return parts.map((p) => {
     let s = " " + p + " ", start = null, dur = null, hint = null;
-    let m = s.match(/\s(?:às|as|a partir das|@)\s*(\d{1,2})(?:(?::|h)(\d{2}))?\s*h?(?=[\s.!?]|$)/i) || s.match(/\s(\d{1,2})(?::|h)(\d{2})(?=[\s.!?]|$)/);
-    if (m && +m[1] < 24) { start = +m[1] * 60 + (+m[2] || 0); s = s.replace(m[0], " "); }
-    const d = s.match(/\s(?:(por|durante)\s+)?(\d+(?:[.,]\d+)?)\s*(minutos?|min|horas?|hrs?|h)(?![a-zà-ú])/i);
-    if (d) {
-      const v = parseFloat(d[2].replace(",", ".")), isH = /^h/i.test(d[3]);
-      if (isH && start == null && !d[1] && v >= 6 && v < 24 && Number.isInteger(v)) start = v * 60; else dur = Math.round(isH ? v * 60 : v);
-      s = s.replace(d[0], " ");
+    const pm = (h, txt) => (h < 12 && /da tarde|da noite|à tarde|à noite|de tarde|de noite/i.test(txt) ? h + 12 : h);
+    // prazo: até 11h (sem "das/de" antes)
+    let deadline = null; const until = s.match(/\s(?:até|ate)\s*(?:às|as)?\s*(\d{1,2})(?:[:h](\d{2}))?\s*h?(?=[\s.!?]|$)/i);
+    if (until && !/(das|de)\s*\d{1,2}(?:[:h]\d{2})?\s*h?\s*$/i.test(s.slice(0, until.index))) { deadline = pm(+until[1], s) * 60 + (+until[2] || 0); s = s.replace(until[0], " "); }
+    // faixa: das 14h às 16h / de 9 até 11h30 / 14h-16h
+    let r = s.match(/\s(?:das|de)?\s*(\d{1,2})(?:[:h](\d{2}))?\s*h?\s*(?:às|as|até|ate|a|-)\s*(\d{1,2})(?:[:h](\d{2}))?\s*h?(?=[\s.!?]|$)/i);
+    if (r && /das|de|-|h/i.test(r[0]) && +r[1] < 24 && +r[3] < 24 && +r[3] * 60 + (+r[4] || 0) > +r[1] * 60 + (+r[2] || 0)) {
+      start = pm(+r[1], s) * 60 + (+r[2] || 0); dur = pm(+r[3], s) * 60 + (+r[4] || 0) - start; s = s.replace(r[0], " ");
     }
-    if (/manh[ãa]/i.test(s)) hint = 9 * 60; else if (/tarde/i.test(s)) hint = 14 * 60; else if (/noite/i.test(s)) hint = 19 * 60;
-    s = s.replace(/\s(de|pela|à|a|no fim da)\s+(manh[ãa]|tarde|noite)/ig, " ").replace(/^\s*(hoje|amanh[ãa])\s*:?/i, " ")
-      .replace(/\s(eu\s+)?(preciso|tenho que|quero|vou|devo)\s+/ig, " ").replace(/\s+/g, " ").trim().replace(/^(e|de|com|tamb[ée]m)\s+/i, "");
+    if (start == null) { // horário: às 14h30 / às 9 / 14:30 / 14h30 / 18h
+      let m = s.match(/\s(?:às|as|a partir das|a partir de|@)\s*(\d{1,2})(?:[:h](\d{2}))?\s*h?(?:\s*(?:horas?))?(?=[\s.!?]|$)/i)
+           || s.match(/\s(\d{1,2}):(\d{2})(?=[\s.!?]|$)/) || s.match(/\s(\d{1,2})h(\d{2})(?=[\s.!?]|$)/);
+      if (m && +m[1] < 24 && (/às|as|@|partir|:/i.test(m[0]) || +m[1] >= 6)) { start = pm(+m[1], s) * 60 + (+m[2] || 0); s = s.replace(m[0], " "); }
+    }
+    if (dur == null) { // duração: 1h30 / 2h / 45min / 1,5 hora / por 2 horas
+      const d = s.match(/\s(?:(?:por|durante|leva|levo|uns|umas|cerca de)\s+)?(\d+(?:[.,]\d+)?)\s*(h|horas?|hrs?)\s*(\d{2})?\s*(?:min)?(?![a-zà-ú])/i) || s.match(/\s(?:(?:por|durante|uns|umas|cerca de)\s+)?(\d+)\s*(min|minutos?)(?![a-zà-ú])/i);
+      if (d) {
+        const v = parseFloat(d[1].replace(",", ".")), isH = /^h/i.test(d[2]);
+        const plainHour = isH && !d[3] && Number.isInteger(v) && v >= 6 && v < 24 && !/por|durante|leva|uns|umas|cerca/i.test(d[0]);
+        if (plainHour && start == null) start = pm(v, s) * 60; else if (!plainHour) dur = Math.round(isH ? v * 60 + (+d[3] || 0) : v);
+        s = s.replace(d[0], " ");
+      }
+    }
+    if (/manh[ãa]/i.test(s)) hint = 8 * 60; else if (/tarde/i.test(s)) hint = 13 * 60; else if (/noite/i.test(s)) hint = 19 * 60;
+    s = s.replace(/\s(de|pela|à|a|no fim da|no come[cç]o da|da|na)\s+(manh[ãa]|tarde|noite)/ig, " ").replace(/^\s*(hoje|amanh[ãa])\s*:?/i, " ")
+      .replace(/\s(eu\s+)?(preciso|tenho que|tenho de|quero|vou|devo|gostaria de)\s+/ig, " ").replace(/\s(com dura[cç][aã]o de|por|durante|às|as)\s*$/i, " ")
+      .replace(/\s+/g, " ").trim().replace(/^(e|de|com|tamb[ée]m|a|o)\s+/i, "").replace(/\s+(e|de|com|por|às|as|a)$/i, "");
     const title = (s ? s[0].toUpperCase() + s.slice(1) : p).slice(0, 120);
-    return { title, start, hint, dur: Math.min(720, Math.max(5, dur || guessDur(title))), fixed: start != null };
+    return { title, start, hint, deadline, dur: Math.min(720, Math.max(5, dur || guessDur(title))), fixed: start != null };
   });
 }
 function schedule(list) {
   const n = new Date(), nowMin = n.getHours() * 60 + n.getMinutes();
   const occ = list.filter((i) => i.start != null).map((i) => [i.start, i.start + i.dur]);
-  let cursor = Math.max(8 * 60, Math.ceil(nowMin / 15) * 15);
-  const flex = list.filter((i) => i.start == null).sort((a, b) => (a.hint ?? 0) - (b.hint ?? 0));
-  flex.forEach((i) => {
-    let t = Math.max(cursor, i.hint ?? 0), guard = 0;
-    for (;;) { const c = occ.find(([a, b]) => t < b && t + i.dur > a); if (!c || guard++ > 50) break; t = Math.ceil(c[1] / 15) * 15; }
+  const first = Math.max(8 * 60, Math.ceil(nowMin / 15) * 15);
+  const fits = (t, d) => !occ.some(([a, b]) => t < b && t + d > a);
+  const slot = (from, d) => { let t = from, g = 0; while (!fits(t, d) && g++ < 200) { const c = occ.filter(([a, b]) => t < b && t + d > a).sort((x, y) => y[1] - x[1])[0]; t = c[1]; } return t; };
+  let cursor = first;
+  list.forEach((i) => { // na ordem em que você falou
+    if (i.start != null) return;
+    let t = slot(Math.max(cursor, i.hint ?? 0), i.dur);
+    if (i.deadline && t + i.dur > i.deadline) { const early = slot(first, i.dur); if (early + i.dur <= i.deadline) t = early; }
     if (t + i.dur <= 24 * 60) { i.start = t; occ.push([t, t + i.dur]); cursor = t + i.dur; }
   });
   return list.sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999));
 }
+// quando uma tarefa muda de duração/horário, as de baixo andam junto
+function reflow(list, k, attached) {
+  for (let j = k + 1; j < list.length; j++) {
+    const prev = list[j - 1], it = list[j]; if (prev.start == null || it.start == null) break;
+    const end = prev.start + prev.dur;
+    if ((attached[j] && !it.fixed) || it.start < end) it.start = end; else break;
+  }
+}
+const attachedMap = (list) => list.map((it, j) => j > 0 && list[j - 1].start != null && it.start != null && it.start === list[j - 1].start + list[j - 1].dur);
 function renderProposal() {
   $("propBox").hidden = !S.proposal.length;
-  $("propList").innerHTML = S.proposal.map((p, k) => `<div class="prop" data-k="${k}"><input type="time" value="${p.start != null ? hmm(p.start) : ""}" data-f="start" aria-label="Horário"><input class="pt" value="${esc(p.title)}" data-f="title" maxlength="120" aria-label="Título"><span class="step"><button type="button" data-st="-15" aria-label="Menos 15 minutos">−</button>${p.dur} min<button type="button" data-st="15" aria-label="Mais 15 minutos">+</button></span><button class="x" data-pr="${k}" aria-label="Tirar da proposta">×</button></div>`).join("");
+  const L = S.proposal, tot = L.reduce((t, x) => t + x.dur, 0), withT = L.filter((x) => x.start != null);
+  const span = withT.length ? ` · das ${hmm(withT[0].start)} às ${hmm(Math.max(...withT.map((x) => x.start + x.dur)))}` : "";
+  $("propList").innerHTML = `<div class="mono" style="text-transform:none;letter-spacing:.04em;font-size:12.5px;padding-bottom:6px">${L.length} tarefa(s) · ${fmtMin(tot)}${span}</div>` + L.map((p, k) => `<div class="prop" data-k="${k}"><input type="time" value="${p.start != null ? hmm(p.start) : ""}" data-f="start" aria-label="Horário"><input class="pt" value="${esc(p.title)}" data-f="title" maxlength="120" aria-label="Título"><button class="x" data-pr="${k}" aria-label="Tirar da proposta">×</button><div class="ags" style="flex:1 0 100%;margin-left:0"><span class="mut">${p.start != null ? hmm(p.start) + " → " + hmm(p.start + p.dur) : "sem horário"}</span><span class="step" style="flex:none;margin:0"><button type="button" data-st="-15" aria-label="Menos 15 minutos">−</button><b style="color:var(--ink);min-width:62px;text-align:center">${p.dur} min</b><button type="button" data-st="15" aria-label="Mais 15 minutos">+</button></span></div></div>`).join("");
   const today = ymd(new Date());
   const missing = S.habits.filter((h) => !S.checks.some((c) => c.habit_id === h.id && c.day === today) && !S.proposal.some((p) => p.title === h.title));
   $("propHabits").innerHTML = missing.length ? `<span class="mut sm" style="width:100%">Encaixar hábitos de hoje?</span>` + missing.map((h) => `<button class="chip" data-addhab="${h.id}">+ ${h.emoji ? esc(h.emoji) + " " : ""}${esc(h.title)}</button>`).join("") : "";
@@ -928,23 +985,29 @@ $("bPlan").addEventListener("click", () => {
   const t = $("aiTxt").value.trim();
   if (!t) { $("aiTxt").focus(); return toast("Conte primeiro o que precisa fazer"); }
   S.proposal = schedule(parseDay(t)); renderProposal();
-  toast(`✨ ${S.proposal.length} bloco(s) organizados — ajuste e salve`);
+  toast(`✨ ${S.proposal.length} tarefa(s) organizadas — ajuste e salve`);
 });
 $("propList").addEventListener("input", (e) => {
   const row = e.target.closest(".prop"); if (!row) return; const p = S.proposal[+row.dataset.k];
   if (e.target.dataset.f === "title") p.title = e.target.value;
-  if (e.target.dataset.f === "start") { const [h, m] = e.target.value.split(":").map(Number); p.start = e.target.value ? h * 60 + m : null; p.fixed = true; }
+});
+$("propList").addEventListener("change", (e) => {
+  const row = e.target.closest(".prop"); if (!row || e.target.dataset.f !== "start" || !e.target.value) return;
+  const p = S.proposal[+row.dataset.k], [h, m] = e.target.value.split(":").map(Number);
+  const att = attachedMap(S.proposal); p.start = h * 60 + m; p.fixed = true;
+  const k = +row.dataset.k; reflow(S.proposal, k, att);
+  S.proposal.sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999)); reflow(S.proposal, S.proposal.indexOf(p), attachedMap(S.proposal)); renderProposal();
 });
 $("propList").addEventListener("click", (e) => {
   const st = e.target.closest("[data-st]"), rm = e.target.closest("[data-pr]");
-  if (st) { const p = S.proposal[+st.closest(".prop").dataset.k]; p.dur = Math.min(720, Math.max(15, p.dur + +st.dataset.st)); renderProposal(); }
+  if (st) { const k = +st.closest(".prop").dataset.k, p = S.proposal[k], att = attachedMap(S.proposal); p.dur = Math.min(720, Math.max(5, p.dur + +st.dataset.st)); reflow(S.proposal, k, att); renderProposal(); }
   if (rm) { S.proposal.splice(+rm.dataset.pr, 1); renderProposal(); }
 });
 $("propHabits").addEventListener("click", (e) => {
   const b = e.target.closest("[data-addhab]"); if (!b) return;
   const h = S.habits.find((x) => x.id === b.dataset.addhab);
-  S.proposal.push({ title: h.title, start: null, hint: null, dur: guessDur(h.title) > 60 ? 30 : Math.min(guessDur(h.title), 30), fixed: false });
-  S.proposal = schedule(S.proposal.map((p) => (p.fixed ? p : { ...p, start: null }))); renderProposal();
+  S.proposal.push({ title: h.title, start: null, hint: null, dur: Math.min(guessDur(h.title), 30), fixed: false });
+  S.proposal = schedule(S.proposal); renderProposal();
 });
 $("bDropPlan").addEventListener("click", () => { S.proposal = []; renderProposal(); });
 $("bUsePlan").addEventListener("click", async () => {
