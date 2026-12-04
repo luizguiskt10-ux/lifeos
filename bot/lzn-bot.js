@@ -72,6 +72,12 @@ export function createLznBot(options = {}) {
     sleepingSub: 'Até a próxima!',
     notConnected: 'Ainda não estou conectado a isso.',
     notConnectedSub: 'Essa função depende da integração com o Live OS.',
+    app: 'Live OS',                                      // nome do sistema nos textos
+    where: 'no Cloud',                                   // onde a busca procura (texto do balão)
+    searchTitle: 'Pesquisar no Cloud',
+    searchSub: 'Projetos, arquivos, referências e documentos',
+    placeholder: 'Buscar no Cloud ou dar um comando…',
+    holo: 'BUSCANDO NO CLOUD',
     ...o.labels,
   };
 
@@ -109,7 +115,7 @@ export function createLznBot(options = {}) {
       </div>
       <form class="lzn-search" autocomplete="off">
         ${icon('search')}
-        <input class="lzn-input" name="q" placeholder="Buscar no Cloud ou dar um comando…" aria-label="Comando ou busca" />
+        <input class="lzn-input" name="q" placeholder="${esc(L.placeholder)}" aria-label="Comando ou busca" />
         <button class="lzn-icon-btn" type="button" data-act="listen" aria-label="Comando por voz">${icon('mic')}</button>
       </form>
       <div class="lzn-body"></div>
@@ -225,7 +231,7 @@ export function createLznBot(options = {}) {
     const bar = typeof n.progress === 'number' ? `<div class="lzn-bar" role="progressbar" aria-valuenow="${Math.round(n.progress * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="--p:${Math.round(Math.max(0, Math.min(1, n.progress)) * 100)}%"></i></div>` : '';
     const when = inCenter ? ` · ${n.at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : '';
     return `<span class="lzn-ico">${icon(n.type in NOTE_LABEL ? n.type : 'info')}</span>
-      <span class="lzn-note-k">LZN BOT · ${esc(NOTE_LABEL[n.type] || 'Live OS')}${when}</span>
+      <span class="lzn-note-k">LZN BOT · ${esc(n.type === 'info' || !NOTE_LABEL[n.type] ? L.app : NOTE_LABEL[n.type])}${when}</span>
       ${inCenter ? '' : `<button class="lzn-x" type="button" data-dismiss="${esc(n.id)}" aria-label="Dispensar">×</button>`}
       <span class="lzn-note-t">${esc(n.title)}</span>
       ${n.body ? `<span class="lzn-note-b">${esc(n.body)}</span>` : ''}${bar}${acts ? `<div class="lzn-acts">${acts}</div>` : ''}`;
@@ -309,10 +315,10 @@ export function createLznBot(options = {}) {
   }
 
   const ACTIONS = [
-    { id: 'search', ico: 'cloud', t: 'Pesquisar no Cloud', s: 'Projetos, arquivos, referências e documentos' },
+    { id: 'search', ico: 'cloud', t: L.searchTitle, s: L.searchSub },
     { id: 'projects', ico: 'folder', t: 'Abrir projetos', s: 'Ir direto para os seus projetos' },
-    { id: 'notes', ico: 'reminder', t: 'Ver notificações', s: 'Tudo o que o Live OS avisou' },
-    { id: 'ask', ico: 'grid', t: 'Consultar Live OS', s: 'Agenda, tarefas, metas e progresso' },
+    { id: 'notes', ico: 'reminder', t: 'Ver notificações', s: `Tudo o que o ${L.app} avisou` },
+    { id: 'ask', ico: 'grid', t: `Consultar ${L.app}`, s: 'Agenda, tarefas, metas e progresso' },
     { id: 'voice', ico: 'mic', t: 'Iniciar comando por voz', s: 'Fale “LZN, procura…”', kbd: '⌥ L' },
   ];
 
@@ -325,11 +331,11 @@ export function createLznBot(options = {}) {
     } else if (view === 'results') {
       html = `<div class="lzn-sec">${results.length} ${results.length === 1 ? 'resultado' : 'resultados'} para “${esc(lastQuery)}”</div>` +
         (results.length ? results.map((r, i) => `<button class="lzn-item" type="button" data-result="${i}"><span class="lzn-ico">${icon(KIND[r.kind] || 'doc')}</span><span><b>${esc(r.title)}</b>${r.subtitle ? `<small>${esc(r.subtitle)}</small>` : ''}</span>${icon('arrow').replace('<svg', '<svg width="16" height="16" style="stroke:currentColor;fill:none;stroke-width:1.6;opacity:.5"')}</button>`).join('')
-          : `<div class="lzn-empty">Nada encontrado no Cloud para essa busca.<br>Tente outro nome, cliente ou ano.</div>`);
+          : `<div class="lzn-empty">Nada encontrado ${esc(L.where)} para essa busca.<br>Tente outro nome, cliente ou ano.</div>`);
     } else if (view === 'notes') {
       html = notes.length
         ? notes.map((n) => `<article class="lzn-note" style="animation:none;padding:10px;border:0;background:none;box-shadow:none" data-priority="${esc(n.priority)}">${noteHTML(n, true)}</article>`).join('')
-        : `<div class="lzn-empty">Nenhuma notificação ainda.<br>Elas aparecem aqui quando o Live OS registrar algo.</div>`;
+        : `<div class="lzn-empty">Nenhuma notificação ainda.<br>Elas aparecem aqui quando o ${esc(L.app)} registrar algo.</div>`;
     } else if (view === 'history') {
       html = history.length
         ? history.map((h) => `<div class="lzn-item" style="cursor:default"><span class="lzn-ico">${icon(h.who === 'user' ? 'mic' : 'grid')}</span><span><b>${esc(h.text)}</b><small>${h.who === 'user' ? 'Você' : 'LZN BOT'} · ${h.at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</small></span></div>`).join('')
@@ -348,7 +354,7 @@ export function createLznBot(options = {}) {
 
   body.addEventListener('click', (e) => {
     const go = e.target.closest('[data-go]')?.dataset.go;
-    if (go === 'search') { input.placeholder = 'O que você procura no Cloud?'; input.focus(); return; }
+    if (go === 'search') { input.placeholder = `O que você procura ${L.where}?`; input.focus(); return; }
     if (go === 'projects') { handleCommand('abre projetos', 'panel'); return; }
     if (go === 'notes') { view = 'notes'; markAllRead(); render(); return; }
     if (go === 'ask') { input.placeholder = 'Ex.: como está meu progresso hoje?'; input.focus(); return; }
@@ -402,7 +408,7 @@ export function createLznBot(options = {}) {
         setState('thinking');
         try {
           const ok = await fn(cmd.target);
-          if (ok === false) { setState('idle'); return reply(`Não achei “${cmd.target}” no Live OS.`); }
+          if (ok === false) { setState('idle'); return reply(`Não achei “${cmd.target}” no ${L.app}.`); }
           setState('success', { holdMs: 1600 });
           SND.success();
           return reply(`Abrindo ${cmd.target}.`);
@@ -417,7 +423,7 @@ export function createLznBot(options = {}) {
           const r = await fn();
           setState('success', { holdMs: 1400 });
           SND.success();
-          if (r?.items?.length && panelOpen) { results = r.items; lastQuery = r.title || 'tarefas'; view = 'results'; render(); }
+          if (r?.items?.length && panelOpen) { results = r.items; lastQuery = r.label || 'tarefas de hoje'; view = 'results'; render(); }
           return reply(r?.title || 'Pronto.', r?.body || '', { progress: r?.progress });
         } catch (err) { return fail(err); }
       }
@@ -432,7 +438,7 @@ export function createLznBot(options = {}) {
           if (r?.results?.length) { results = r.results; lastQuery = cmd.query; openPanel('results'); }
           setState('success', { holdMs: 1400 });
           return reply(textOut || 'Pronto.');
-        } catch (err) { if (err?.name !== 'AbortError') fail(err); }
+        } catch (err) { if (err?.notConnected) notConnected(); else if (err?.name !== 'AbortError') fail(err); }
       }
     }
   }
@@ -463,7 +469,7 @@ export function createLznBot(options = {}) {
     hush();
     setState('thinking');
     let shown = 0.04, real = null;
-    core.setHolo({ title: 'BUSCANDO NO CLOUD', query, progress: shown });
+    core.setHolo({ title: L.holo, query, progress: shown });
     // indicador de carregamento: usa o progresso real se o provider informar
     const tick = setInterval(() => {
       shown = real != null ? real : shown + (0.9 - shown) * 0.08;
@@ -482,7 +488,7 @@ export function createLznBot(options = {}) {
       if (!results.length) {
         setState('idle');
         log('bot', `${L.notFound} (${query})`);
-        say(L.notFound, `Nada para “${query}” no Cloud.`);
+        say(L.notFound, `Nada para “${query}” ${L.where}.`);
         if (panelOpen) { view = 'results'; render(); }
         return;
       }
@@ -499,7 +505,7 @@ export function createLznBot(options = {}) {
   }
 
   /* ---------- voz ---------- */
-  const voice = createVoice({
+  const voice = (o.createVoice || createVoice)({   // o app de Mac injeta a voz nativa (SFSpeechRecognizer); o padrão é a Web Speech API
     onState(s) {
       if (s === 'listening') {
         wake();

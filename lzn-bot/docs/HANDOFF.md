@@ -41,3 +41,12 @@ Branch: `feat/lzn-bot` (criada a partir de `feat/life-ai-claude-temas`). Nenhum 
 
 ## Regras do Luiz
 Branch própria, preservar originais, não alterar páginas sem necessidade, não duplicar Cloud/IA, nada irreversível sem confirmação, testar de verdade antes de dizer que funciona.
+
+## Feito nesta etapa (dez/2026, cópia na nuvem, branch feat/lzn-bot)
+- Passos 1 a 8 do plano acima concluídos. Desvio consciente no passo 5: `search` ganhou provider que busca nos dados do próprio Life OS (vídeos, projetos de edição, ideias, agenda, metas, livros), com filtro de ano e "último". `ask` só entende "monta/organiza meu dia" (abre a Life AI com o pedido); o resto responde "ainda não conectado".
+- Personagem refeito: casco grafite acetinado, visor preto brilhante, boné com aba em crescente, fones com microfone, moletom com capuz, tênis. Mãos com IK de dois ossos (fone, queixo, holograma, joelhos). Luz segue `--cy` por MutationObserver no tema. Idle a 24 fps.
+- `bot/lifeos-bot.css` (adaptador visual) e `bot/lifeos-bot.js` (cola com o app). No `index.html`: 2 `<link>`, evento `lifeos:user` em `showUser`, `window.lifeOS`, evento `lifeos:reminder` em `checkReminders`, evento `lifeos:agenda` em `loadAgenda`, importmap + `<script type=module>`. Nenhuma função existente mudou de comportamento.
+- Avisos só de eventos reais: item começando em ≤ 5 min, item que terminou há ≤ 3 h sem ser concluído, 50/70/100% do dia, meta concluída, lançamento vindo de outro aparelho, vídeo novo.
+- `createLznBot({ createVoice })`: motor de voz injetável (o app de Mac passa o reconhecimento nativo).
+- Demo nova: `node lzn-bot/build/build-lifeos.mjs` → `lzn-bot/demo/lifeos.html` (lê o código de `bot/` e os ícones do `index.html`). Prints em `docs/prints/depois/`.
+- Falta: modelo .glb profissional (opcional), cérebro de perguntas livres (LZN Assistant), app flutuante no macOS (recomendação: WKWebView transparente dentro do NSPanel do LZN DOT, SFSpeechRecognizer, atalho global).

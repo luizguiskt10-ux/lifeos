@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>LZN BOT Laboratório</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: o Life OS de verdade, com o bot morando nele; nada de vitrine.
+   IDEA a própria tela do Life OS (barra lateral, abas, vidro, granulado) com um laboratório no lugar do conteúdo.
+   PICTURE o personagem 3D vivo no rodapé da barra lateral, exatamente onde ele fica no app.
+   COLOUR #0A0A0B, tinta #F4F4F2, a luz do tema (--cy/--bl/--vi) como único acento, como no app.
+   TYPE Unbounded 800 nos títulos, Inter no texto, JetBrains Mono nos rótulos: o trio do Life OS.
+   LAYOUT laptop: barra de 232px com o bot embaixo, laboratório em duas colunas; celular: abas embaixo, bot acima delas. */
+:root{color-scheme:dark;--bg:#0A0A0B;--card:#0F0F10;--card2:#141416;--line:#2E2E31;--line2:#4A4A4E;--ink:#F4F4F2;--body:#D8D8D4;--mut:#A9A9AD;
+  --cy:#3DE8FF;--bl:#2F4BFF;--vi:#8A5CFF;--grad:linear-gradient(100deg,var(--cy),var(--bl),var(--vi))}
+/* temas do Life OS (no app: :root[data-theme=...]; aqui por classe, para não brigar com o tema do visualizador) */
+:root.t-golden{--bg:#0B0A09;--card:#100E0D;--card2:#161311;--cy:#FFC24B;--bl:#FF6A2B;--vi:#FF2E7E}
+:root.t-aurora{--bg:#080B0A;--card:#0D100F;--card2:#121615;--cy:#C6FF3A;--bl:#14E0A0;--vi:#00A8FF}
+*{box-sizing:border-box;min-width:0}
+html,body{min-height:100%}
+body{margin:0;background:var(--bg);color:var(--body);font:15px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;transition:background .4s}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.05;z-index:0;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+.mono{font:500 11px "JetBrains Mono",ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* barra de abas = a do Life OS */
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(10,10,11,.86);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.tabs button{flex:1;background:none;border:0;color:var(--mut);min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;font:500 10px "JetBrains Mono",monospace;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;position:relative}
+.tabs button svg{width:22px;height:22px}
+.tabs button.on{color:var(--ink)}
+.tabs button.on svg{color:var(--cy)}
+.tabs button.on::before{content:"";position:absolute;top:-1px;left:28%;right:28%;height:2px;background:var(--grad)}
+.tabs .x2,.tabs .navlogo{display:none}
+@media (min-width:960px){
+  .tabs{top:0;bottom:0;right:auto;width:232px;flex-direction:column;align-items:stretch;gap:2px;border-top:0;border-right:1px solid var(--line);padding:26px 14px;background:rgba(10,10,11,.7)}
+  .tabs .navlogo{display:flex;align-items:center;justify-content:space-between;padding:0 10px 22px;margin-bottom:10px;border-bottom:1px solid var(--line);color:var(--ink)}
+  .tabs .x2{display:flex}
+  .tabs .more{display:none}
+  .tabs button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;min-height:40px;padding:0 12px;border-radius:8px;font-size:11px;letter-spacing:.12em}
+  .tabs button svg{width:18px;height:18px}
+  .tabs button.on{background:#141416}
+  .tabs button.on::before{top:10px;bottom:10px;left:0;right:auto;width:2px;height:auto}
+  .tabs button:hover{color:var(--ink)}
+}
+
+/* conteúdo */
+.main{position:relative;z-index:1;padding:28px max(4vw,16px) calc(110px + env(safe-area-inset-bottom));max-width:1180px}
+@media (min-width:960px){.main{margin-left:232px;padding:40px 48px 48px}}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:18px 32px;flex-wrap:wrap;padding-bottom:22px;border-bottom:1px solid var(--line)}
+.rec{display:inline-flex;align-items:center;gap:8px}
+.rec i{width:7px;height:7px;border-radius:50%;background:var(--cy);box-shadow:0 0 10px var(--cy);animation:rec 1.6s ease-in-out infinite}
+@keyframes rec{50%{opacity:.35}}
+h1{font:800 clamp(30px,4.4vw,48px)/1.02 Unbounded,Inter,sans-serif;letter-spacing:-.02em;color:var(--ink);margin:12px 0 0}
+.lede{margin:10px 0 0;max-width:58ch;color:var(--mut)}
+.where{text-align:right}
+.where b{display:block;font:600 18px Unbounded,Inter,sans-serif;color:var(--ink);margin-top:6px;transition:color .3s}
+.where b.flash{color:var(--cy)}
+@media (max-width:759px){.where{text-align:left}}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:22px}
+@media (min-width:760px){.grid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}}
+.panel{position:relative;background:rgba(15,15,16,.78);border:1px solid var(--line);border-radius:8px;padding:20px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.panel::after{content:"";position:absolute;inset:8px;pointer-events:none;opacity:.5;background:
+  linear-gradient(var(--ink),var(--ink)) left top/12px 1.5px no-repeat,linear-gradient(var(--ink),var(--ink)) left top/1.5px 12px no-repeat,
+  linear-gradient(var(--ink),var(--ink)) right bottom/12px 1.5px no-repeat,linear-gradient(var(--ink),var(--ink)) right bottom/1.5px 12px no-repeat}
+.panel h2{font:600 17px Unbounded,Inter,sans-serif;color:var(--ink);margin:8px 0 4px}
+.panel p{margin:0;color:var(--mut);font-size:13.5px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.chip{font:500 11px "JetBrains Mono",monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);min-height:38px;padding:0 13px;border-radius:8px;border:1px solid var(--line2);background:#141416;cursor:pointer;transition:background .2s,border-color .2s,color .2s}
+.chip:hover{border-color:var(--cy)}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:transparent}
+.chip:focus-visible,.say:focus-visible,.mic:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.chip .sw{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:-1px}
+.says{display:grid;gap:6px;margin-top:14px}
+.say{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;font:15px/1.35 Inter,sans-serif;color:var(--body);min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:none;cursor:pointer;transition:background .2s,border-color .2s}
+.say:hover{background:#141416;border-color:var(--line2)}
+.say span{font:500 10px "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);white-space:nowrap}
+.microw{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.mic{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 18px;border-radius:8px;border:0;background:var(--ink);color:var(--bg);font:500 11px "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+.mic:hover{background-image:var(--grad);color:#fff}
+.mic svg{width:16px;height:16px}
+kbd{font:500 11px "JetBrains Mono",monospace;border:1px solid var(--line2);border-radius:6px;padding:2px 7px;color:var(--ink)}
+.small{font-size:12.5px;color:var(--mut)}
+.foot{margin-top:18px;font-size:12.5px;color:var(--mut);max-width:80ch}
+.stack-col{display:grid;gap:16px;align-content:start}
+</style>
+<style>/*@CSS@*/</style>
+</head>
+<body class="in-app">
+<nav class="tabs" id="tabs" aria-label="Navegação do Life OS (ilustrativa)"></nav>
+
+<main class="main">
+  <header class="head">
+    <div>
+      <span class="mono rec"><i></i>LZN BOT · laboratório</span>
+      <h1>Qual vai ser a próxima?</h1>
+      <p class="lede">O LZN BOT mora no canto do Life OS e é a cara do LZN Assistant. Aqui você testa estados, balões, avisos e voz com dados de exemplo. Clique nele para abrir o painel.</p>
+    </div>
+    <div class="where"><span class="mono">Você está em</span><b id="where">Início</b></div>
+  </header>
+
+  <div class="grid">
+    <div class="stack-col">
+      <section class="panel" aria-labelledby="h-est">
+        <span class="mono">personagem</span>
+        <h2 id="h-est">Estados</h2>
+        <p>Passe o cursor devagar perto dele e ele percebe; passe rápido e ele desvia. Sem interação por 2 minutos, ele dorme.</p>
+        <div class="chips" id="states"></div>
+      </section>
+      <section class="panel" aria-labelledby="h-av">
+        <span class="mono">central de avisos</span>
+        <h2 id="h-av">Avisos</h2>
+        <p>No app, cada aviso nasce de um evento real: tarefa começando, tarefa atrasada, meta batida, lançamento novo, vídeo novo. Aqui são simulados.</p>
+        <div class="chips" id="notes"></div>
+      </section>
+      <section class="panel" aria-labelledby="h-tema">
+        <span class="mono">aparência</span>
+        <h2 id="h-tema">Tema do Life OS</h2>
+        <p>A luz do bot (olhos, fones, anéis, holograma) segue o tema escolhido em Mac → Aparência.</p>
+        <div class="chips" id="themes"></div>
+      </section>
+    </div>
+    <section class="panel" aria-labelledby="h-cmd">
+      <span class="mono">voz</span>
+      <h2 id="h-cmd">Comandos</h2>
+      <p>Toque numa frase para ver o bot ouvir e executar, ou fale você mesmo.</p>
+      <div class="says" id="cmds"></div>
+      <div class="microw">
+        <button class="mic" type="button" id="micBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Falar agora</button>
+        <span class="small"><kbd>⌥ L</kbd> abre o microfone · <kbd>Esc</kbd> cancela · escuta contínua só se você ligar nos ajustes</span>
+      </div>
+      <p class="small" id="voiceNote" style="margin-top:12px"></p>
+    </section>
+  </div>
+  <p class="foot">Dados de exemplo: no Life OS, a busca lê seus vídeos, projetos de edição, ideias, agenda, metas e livros no Supabase, e os avisos vêm só de eventos reais. Perguntas livres ainda não têm cérebro ligado (veja a documentação).</p>
+</main>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+/*@JS@*/
+
+/* ================= LABORATÓRIO ================= */
+{
+  /* navegação ilustrativa, com os mesmos ícones e o logo do Life OS */
+  /*@IC@*/
+  const NAV = [["inicio", "Início", 1], ["agenda", "Agenda", 1], ["metas", "Metas", 1], ["habitos", "Hábitos", 1], ["livros", "Livros", 0], ["financas", "Finanças", 0], ["saude", "Saúde", 0], ["ideias", "Ideias", 0], ["mac", "Mac", 0]];
+  const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ''}</svg>`;
+  const tabs = document.getElementById('tabs');
+  tabs.innerHTML = `<!--@LOGO@-->` + NAV.map(([v, l, m]) => `<button type="button" data-v="${v}" class="${m ? '' : 'x2'}">${svg(v)}${l}</button>`).join('') + `<button type="button" class="more">${svg('mais')}Mais</button>`;
+  const whereEl = document.getElementById('where');
+  const go = (v) => {
+    const n = NAV.find((x) => x[0] === v) || NAV[0];
+    tabs.querySelectorAll('[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === n[0]));
+    whereEl.textContent = n[1];
+    whereEl.classList.remove('flash'); void whereEl.offsetWidth; whereEl.classList.add('flash');
+    setTimeout(() => whereEl.classList.remove('flash'), 1400);
+  };
+  tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) go(b.dataset.v); });
+  go('inicio');
+
+  /* voz: no visualizador do Claude usa o ditado do próprio Claude; aberto no Chrome, a Web Speech API do módulo */
+  let dict = null, tts = null;
+  const use = window.claude?.use;
+  if (use) {
+    window.claude.use('dictation').then((d) => { dict = d; refreshVoiceNote(); }).catch(() => {});
+    window.claude.use('tts').then((t) => { tts = t; }).catch(() => {});
+  }
+  const hybridVoice = (h) => {
+    const web = createVoice(h);
+    let on = false, lvl = 0, wired = false;
+    const pulse = () => { lvl *= 0.9; h.onLevel(on ? Math.max(lvl, 0.08) : 0); if (on) requestAnimationFrame(pulse); };
+    const wire = () => {
+      if (wired) return; wired = true;
+      dict.onPartial(({ text }) => { if (on && text) { lvl = 0.85; h.onPartial(text); } });
+      dict.onFinal(({ text }) => { if (!on || !text?.trim()) return; on = false; dict.stop().catch(() => {}); h.onCommand(text.trim()); });
+      dict.onState(({ state }) => { if (state === 'idle' && on) { on = false; h.onState('idle'); } });
+    };
+    return {
+      get supported() { return !!dict || web.supported; },
+      listenOnce() {
+        if (!dict) return web.listenOnce();
+        wire(); on = true;
+        dict.start().catch((e) => { on = false; h.onError(e?.code === 'not_granted' ? 'Sem permissão para o microfone.' : 'O microfone não pôde ser iniciado.'); });
+        h.onState('listening'); pulse();
+      },
+      cancel() { if (dict && on) { on = false; dict.stop().catch(() => {}); h.onState('idle'); } else web.cancel(); },
+      setWakeWord(v) { return dict ? false : web.setWakeWord(v); },
+      get wakeEnabled() { return web.wakeEnabled; },
+      speak(text) { if (tts) tts.speak(text, { language: 'pt-BR' }).catch(() => {}); else web.speak(text); },
+      dispose() { web.dispose(); if (dict && on) dict.stop().catch(() => {}); },
+    };
+  };
+
+  /* dados de exemplo (só deste laboratório) */
+  const SAMPLE = [
+    { title: 'THE 2026 FILM', subtitle: 'Exemplo · vídeo · editado ontem', kind: 'video', k: 'projeto ultimo film 2026', view: 'inicio' },
+    { title: 'Aftermovie Gen2Rise', subtitle: 'Exemplo · projeto de edição · 2027', kind: 'video', k: 'aftermovie gen2rise video projeto 2027', view: 'inicio' },
+    { title: 'Fiat Picapes, Reels #1', subtitle: 'Exemplo · projeto de edição · 2027', kind: 'video', k: 'fiat picapes reels projeto 2027', view: 'inicio' },
+    { title: 'Sem Atalhos, cotas 2027', subtitle: 'Exemplo · ideia', kind: 'doc', k: 'sem atalhos deck cotas 2027 projeto ideia', view: 'ideias' },
+    { title: 'Decathlon, briefing', subtitle: 'Exemplo · item da agenda · qui 14:00', kind: 'doc', k: 'decathlon arquivo briefing', view: 'agenda' },
+    { title: 'Referências Neo-Digital', subtitle: 'Exemplo · ideia · 24 imagens', kind: 'reference', k: 'referencias visuais neo digital moodboard', view: 'ideias' },
+  ];
+  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const STOP = new Set(['de', 'da', 'do', 'dos', 'das', 'e', 'o', 'a', 'meu', 'minha', 'meus', 'minhas', 'aquele', 'aquela', 'arquivo', 'procura', 'pesquisa', 'encontra']);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const VIEWS = { agenda: 'agenda', metas: 'metas', meta: 'metas', financas: 'financas', dinheiro: 'financas', habitos: 'habitos', livros: 'livros', saude: 'saude', ideias: 'ideias', inicio: 'inicio', mac: 'mac' };
+
+  const bot = createLznBot({
+    sleepAfterMs: 120000,
+    createVoice: hybridVoice,
+    labels: {
+      app: 'Life OS', where: 'no Life OS', searchTitle: 'Pesquisar no Life OS', searchSub: 'Projetos, vídeos, ideias, agenda, metas e livros',
+      placeholder: 'Buscar no Life OS ou dar um comando…', holo: 'BUSCANDO NO LIFE OS',
+      notConnectedSub: 'Por enquanto eu busco, abro e acompanho o que está no Life OS.',
+    },
+    providers: {
+      async search(q, { signal, onProgress }) {
+        const words = norm(q).split(/\s+/).filter((w) => w && !STOP.has(w));
+        for (let i = 1; i <= 5; i++) { await wait(240); if (signal.aborted) throw new DOMException('cancelado', 'AbortError'); onProgress(i / 5); }
+        const hit = SAMPLE.filter((it) => words.some((w) => norm(it.title + ' ' + it.k).includes(w.replace(/s$/, ''))));
+        return /ultimo/.test(norm(q)) ? hit.slice(0, 1) : hit;
+      },
+      async open(target) {
+        const t = norm(String(target?.title || target || ''));
+        const v = target?.view || Object.keys(VIEWS).find((k) => t.includes(k));
+        if (!v) return false;
+        await wait(350); bot.close(); go(VIEWS[v] || v); return true;
+      },
+      async agenda() { await wait(350); bot.close(); go('agenda'); return true; },
+      async progress() { await wait(600); return { title: 'Boa evolução!', body: 'Você concluiu 5 de 7 itens de hoje (exemplo).', progress: 5 / 7 }; },
+      async tasks() { await wait(600); return { title: '3 tarefas pendentes', body: 'Exportar Reels #1, revisar a minuta e treino às 18h (exemplo).' }; },
+      async ask(q) {
+        await wait(700);
+        const e = new Error('sem cérebro ligado'); e.notConnected = true; throw e;
+      },
+    },
+  });
+  window.lznBot = bot;
+  bot.on('action', ({ actionId }) => { if (['agenda', 'metas', 'financas'].includes(actionId)) go(actionId); });
+
+  /* estados */
+  const STATES = [['idle', 'Descansando'], ['hover', 'Curioso'], ['listening', 'Ouvindo'], ['thinking', 'Pensando'], ['searching', 'Pesquisando'], ['success', 'Concluído'], ['sleep', 'Dormindo'], ['deliver', 'Entregando aviso']];
+  const BUBBLE = {
+    listening: ['Estou ouvindo…', 'Fale algo, ou peça uma busca.', true],
+    thinking: ['Pensando…', 'Organizando o que você pediu.'],
+    searching: ['Buscando no Life OS…', 'Projetos, vídeos, ideias e agenda.'],
+    success: ['Pronto! Encontrei.', 'Aqui está o que você pediu.'],
+    sleep: ['Modo descanso…', 'Até a próxima!'],
+    hover: ['Opa!', 'Precisa de alguma coisa?'],
+  };
+  const sBox = document.getElementById('states');
+  sBox.innerHTML = STATES.map(([k, t]) => `<button class="chip" type="button" data-s="${k}" aria-pressed="false">${t}</button>`).join('');
+  sBox.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-s]'); if (!b) return;
+    const s = b.dataset.s;
+    if (s === 'searching') bot.setHolo({ title: 'BUSCANDO NO LIFE OS', query: 'projetos de 2027', progress: 0.62 });
+    bot.setState(s);
+    const m = BUBBLE[s];
+    if (m) bot.say(m[0], m[1], { ttl: s === 'listening' ? 6000 : 3600, wave: !!m[2], speak: false });
+  });
+  bot.on('state', (s) => sBox.querySelectorAll('[data-s]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.s === s))));
+
+  /* avisos: os mesmos textos e tipos que o app gera a partir de eventos reais */
+  const NOTES = [
+    ['mission', 'Missão', { type: 'mission', title: 'Nova missão em 5 min.', body: 'Treino às 18:00. Bora?', actions: [{ id: 'agenda', label: 'Ver agenda', primary: true }, { id: 'later', label: 'Depois' }] }],
+    ['progress', 'Progresso', { type: 'progress', title: 'Boa evolução!', body: 'Você concluiu 70% do dia.', progress: 0.7 }],
+    ['project', 'Projeto', { type: 'project', title: 'Projeto novo no Life OS.', body: 'Aftermovie Gen2Rise entrou nos vídeos.' }],
+    ['finance', 'Finanças', { type: 'finance', title: 'Atualização financeira.', body: 'Novo lançamento registrado pelo iPhone.', actions: [{ id: 'financas', label: 'Abrir finanças', primary: true }] }],
+    ['reminder', 'Lembrete', { type: 'reminder', title: 'Ei, não esquece!', body: 'Revisar a minuta ficou pendente.', priority: 'high', actions: [{ id: 'agenda', label: 'Ver agenda', primary: true }] }],
+  ];
+  const nBox = document.getElementById('notes');
+  nBox.innerHTML = NOTES.map(([k, t]) => `<button class="chip" type="button" data-n="${k}">${t}</button>`).join('');
+  nBox.addEventListener('click', (e) => { const b = e.target.closest('[data-n]'); if (b) bot.notify({ ...NOTES.find((x) => x[0] === b.dataset.n)[2] }); });
+
+  /* temas */
+  const THEMES = [['', 'Neon', '#3DE8FF'], ['t-golden', 'Golden hour', '#FFC24B'], ['t-aurora', 'Aurora', '#C6FF3A']];
+  const tBox = document.getElementById('themes');
+  tBox.innerHTML = THEMES.map(([c, t, col], i) => `<button class="chip" type="button" data-t="${c}" aria-pressed="${i === 0}"><span class="sw" style="background:${col}"></span>${t}</button>`).join('');
+  tBox.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-t]'); if (!b) return;
+    document.documentElement.classList.remove('t-golden', 't-aurora');
+    if (b.dataset.t) document.documentElement.classList.add(b.dataset.t);
+    tBox.querySelectorAll('[data-t]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  });
+
+  /* comandos */
+  const CMDS = [
+    ['LZN, procura meu último projeto.', 'busca'], ['LZN, pesquisa meus projetos de 2027.', 'busca'], ['LZN, encontra aquele arquivo da Decathlon.', 'busca'],
+    ['LZN, como está meu progresso hoje?', 'progresso'], ['LZN, quais são minhas tarefas pendentes?', 'tarefas'], ['LZN, abre minha agenda.', 'navegar'],
+    ['LZN, qual o melhor horário pra postar?', 'sem cérebro'],
+  ];
+  const cBox = document.getElementById('cmds');
+  cBox.innerHTML = CMDS.map(([c, k]) => `<button class="say" type="button" data-c="${c}">“${c}”<span>${k}</span></button>`).join('');
+  cBox.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-c]'); if (!b) return;
+    bot.setState('listening');
+    bot.say('Estou ouvindo…', b.dataset.c, { ttl: 0, wave: true, speak: false });
+    setTimeout(() => bot.command(b.dataset.c), 1200);
+  });
+  document.getElementById('micBtn').addEventListener('click', (e) => { e.stopPropagation(); bot.listen(); });
+
+  const vn = document.getElementById('voiceNote');
+  function refreshVoiceNote() {
+    vn.textContent = dict ? 'Voz: ditado do Claude (pt-BR). No app, a Web Speech do Chrome; no Mac, o reconhecimento nativo.'
+      : (window.SpeechRecognition || window.webkitSpeechRecognition) ? 'Voz: Web Speech API do navegador, em pt-BR.'
+      : 'Este navegador não oferece reconhecimento de voz: use as frases acima ou digite no painel do bot.';
+  }
+  refreshVoiceNote();
+
+  setTimeout(() => bot.say('E aí! Eu sou o LZN BOT.', 'Clique em mim ou teste os estados ao lado.', { ttl: 5200, speak: false }), 1100);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+/*
+ * LZN BOT × LIFE OS — adaptador visual
+ * ------------------------------------
+ * Liga as variáveis --lzn-* do módulo aos tokens que o Life OS já usa (index.html :root).
+ * Não reescreve lzn-bot.css: só aponta as variáveis e ajusta o que é linguagem do app
+ * (raio 8px, vidro do .panel, rótulos em JetBrains Mono, título em Unbounded,
+ * faixa de 3px com --grad como o toast, cantos de visor no painel).
+ * Os temas Neon / Golden hour / Aurora trocam --cy/--bl/--vi e o bot acompanha sozinho.
+ */
+:root {
+  --lzn-font: Inter, system-ui, sans-serif;
+  --lzn-ink: var(--ink, #F4F4F2);
+  --lzn-muted: var(--mut, #A9A9AD);
+  --lzn-faint: color-mix(in srgb, var(--mut, #A9A9AD) 70%, transparent);
+  --lzn-glass: rgba(15, 15, 16, 0.78);           /* .panel do app */
+  --lzn-glass-strong: rgba(15, 15, 16, 0.94);    /* .toast do app */
+  --lzn-line: var(--line, #2E2E31);
+  --lzn-line-strong: var(--line2, #4A4A4E);
+  --lzn-hover: #141416;
+  --lzn-glow: color-mix(in srgb, var(--cy, #fff) 60%, transparent);
+  --lzn-light: var(--cy, #3DE8FF);               /* luz do personagem: olhos, anéis, fones, holograma */
+  --lzn-radius: 8px;
+  --lzn-radius-sm: 8px;
+  --lzn-blur: 18px;
+  --lzn-z: 6;                                    /* acima do conteúdo (1) e das abas (5); abaixo do sheet (8) e do toast (9) */
+}
+
+.lzn-bot { font-family: var(--lzn-font); }
+
+/* vidro: mesmo do .panel / .toast, com o granulado do app */
+.lzn-glass { box-shadow: 0 24px 60px -28px rgba(0, 0, 0, 0.85); }
+.lzn-glass::before { opacity: 0.09; }
+
+/* rótulos = .mono do app */
+.lzn-brand, .lzn-note-k, .lzn-sec, .lzn-tab, .lzn-item kbd, .lzn-mic {
+  font-family: "JetBrains Mono", ui-monospace, monospace; font-weight: 500;
+  letter-spacing: 0.14em; text-transform: uppercase;
+}
+.lzn-brand { font-size: 11px; color: var(--lzn-muted); display: inline-flex; align-items: center; gap: 7px; }
+.lzn-brand::before { /* REC do app: o bot está "no ar" */
+  content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--lzn-light);
+  box-shadow: 0 0 10px var(--lzn-light);
+}
+.lzn-note-k { font-size: 10.5px; letter-spacing: 0.12em; }
+.lzn-sec { font-size: 10.5px; }
+.lzn-tab { font-size: 10.5px; letter-spacing: 0.1em; }
+.lzn-mic { font-size: 11px; }
+.lzn-title { font-family: Unbounded, Inter, sans-serif; font-weight: 800; font-size: 20px; letter-spacing: -0.01em; line-height: 1.1; }
+
+/* cards e balão com a faixa de 3px do toast (--grad) */
+.lzn-note, .lzn-bubble { overflow: hidden; }
+.lzn-note { padding-left: 17px; }
+.lzn-note::before, .lzn-bubble::before {
+  background-image: var(--grad, linear-gradient(180deg, #3DE8FF, #2F4BFF, #8A5CFF)) !important;
+  inset: 0 auto 0 0 !important; width: 3px; border-radius: 0 !important; z-index: 1 !important;
+  opacity: 1 !important; mix-blend-mode: normal !important;
+}
+.lzn-note[data-priority="high"]::before { width: 4px; }
+.lzn-bubble { overflow: visible; }
+.lzn-bubble::before { border-radius: 8px 0 0 8px !important; }
+
+.lzn-ico { border-radius: 8px; background: #141416; }
+.lzn-ico svg { stroke: var(--lzn-light); }
+.lzn-bar { background: #1B1B1D; }
+.lzn-bar i { background: var(--grad, var(--lzn-ink)); }
+.lzn-btn { border-radius: 8px; font: 500 11px "JetBrains Mono", monospace; letter-spacing: 0.12em; text-transform: uppercase; }
+.lzn-btn[data-primary] { background: var(--lzn-ink); color: var(--bg, #0A0A0B); }
+.lzn-item, .lzn-tab, .lzn-switch, .lzn-icon-btn { border-radius: 8px; }
+.lzn-search { border-radius: 8px; background: #141416; }
+.lzn-tab[aria-selected="true"] { background: #141416; box-shadow: inset 0 -2px 0 var(--lzn-light); }
+.lzn-switch input:checked + i { background: var(--grad, rgba(255, 255, 255, 0.85)); }
+.lzn-switch input:checked + i::after { background: #fff; }
+.lzn-count { background: var(--lzn-light); color: #0A0A0B; }
+.lzn-dot { background: var(--lzn-light); box-shadow: 0 0 10px var(--lzn-light); }
+
+/* painel com cantos de visor (.vf do app) */
+.lzn-panel::after {
+  content: ""; position: absolute; inset: 10px; pointer-events: none; opacity: 0.55;
+  background:
+    linear-gradient(var(--lzn-ink), var(--lzn-ink)) left top / 14px 2px no-repeat,
+    linear-gradient(var(--lzn-ink), var(--lzn-ink)) left top / 2px 14px no-repeat,
+    linear-gradient(var(--lzn-ink), var(--lzn-ink)) right top / 14px 2px no-repeat,
+    linear-gradient(var(--lzn-ink), var(--lzn-ink)) right top / 2px 14px no-repeat;
+}
+
+/* celular: o bot fica acima da barra de abas (60px + área segura) */
+@media (max-width: 959px) {
+  body.in-app { --lzn-offset: 12px; }
+  body.in-app .lzn-stage { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+  body.in-app .lzn-stack { bottom: calc(68px + env(safe-area-inset-bottom, 0px) + var(--lzn-stage-h) + 6px); }
+  body.in-app .lzn-bubble { bottom: calc(68px + env(safe-area-inset-bottom, 0px) + var(--lzn-stage-h) * 0.72); }
+  body.in-app .lzn-panel { bottom: calc(68px + env(safe-area-inset-bottom, 0px) + 24px); }
+}
+@media (max-width: 600px) {
+  /* celular: painel inteiro acima do personagem */
+  body.in-app .lzn-panel {
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px) + var(--lzn-stage-h) - 14px);
+    max-height: calc(100dvh - 68px - env(safe-area-inset-bottom, 0px) - var(--lzn-stage-h) - 8px);
+  }
+}
+
+/* desktop: o bot mora no rodapé da barra lateral (232px), nunca em cima dos dados;
+   balões, avisos e painel abrem logo ao lado, no começo da área de conteúdo */
+@media (min-width: 960px) {
+  body.in-app { --lzn-stage-w: 200px; --lzn-stage-h: 238px; }
+  body.in-app .lzn-stage { left: 16px; right: auto; bottom: 6px; }
+  body.in-app .lzn-stage[data-peek="right"] { transform: translateY(64%); }   /* desvio: abaixa atrás da borda */
+  body.in-app .lzn-bubble { left: calc(16px + var(--lzn-stage-w) * 0.74); right: auto; bottom: calc(6px + var(--lzn-stage-h) * 0.7); transform-origin: 0 100%; }
+  body.in-app .lzn-bubble::after { left: 18px; right: auto; }
+  body.in-app .lzn-stack { left: 248px; right: auto; bottom: 16px; }
+  body.in-app .lzn-panel { left: 248px; right: auto; bottom: 16px; transform-origin: 0 100%; }
+}
+@media (min-width: 960px) and (max-height: 780px) {
+  body.in-app { --lzn-stage-w: 176px; --lzn-stage-h: 208px; }
+}
+
+/* o Life OS estiliza todo <button> (pílula, gradiente animado no hover, escala no clique)
+   e todo <input>; dentro do bot, cada controle mantém o próprio desenho */
+.lzn-bot button:hover:not(:disabled) { animation: none; color: var(--lzn-ink); }
+.lzn-bot button:not([data-peek]):not([data-dodge]):active { transform: none; }
+.lzn-bot .lzn-stage:hover:not(:disabled), .lzn-bot .lzn-stage:active { background: none; }
+.lzn-bot .lzn-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
+.lzn-bot .lzn-btn[data-primary]:hover:not(:disabled) { background: var(--grad, var(--lzn-ink)); color: #fff; }
+.lzn-bot .lzn-item:hover:not(:disabled), .lzn-bot .lzn-tab:hover:not(:disabled),
+.lzn-bot .lzn-x:hover:not(:disabled), .lzn-bot .lzn-icon-btn:hover:not(:disabled) { background: var(--lzn-hover); }
+.lzn-bot .lzn-icon-btn[data-live]:hover:not(:disabled) { background: var(--lzn-ink); }
+.lzn-bot .lzn-input { padding: 0; border: 0; border-radius: 0; background: none; height: 44px; }
+.lzn-bot .lzn-input:focus-visible { outline: none; }
+.lzn-bot .lzn-search:focus-within { border-color: var(--lzn-light); box-shadow: 0 0 0 1px var(--lzn-light); }
+.lzn-bot .lzn-x { min-height: 0; min-width: 0; padding: 0; }
+@media (min-width: 960px) {
+  /* balão em cima do personagem, cauda apontando para a cabeça */
+  body.in-app .lzn-bubble { left: 16px; bottom: calc(var(--lzn-stage-h) - 4px); transform-origin: 30px 100%; }
+  body.in-app .lzn-bubble::after { left: 74px; }
+}
+/* toque: sem teclado, sem a dica do atalho ⌥L */
+@media (hover: none) { .lzn-item kbd { display: none; } }
+/* celular: com um aviso na pilha, o balão sai de cena para os dois não se sobreporem */
+@media (max-width: 959px) {
+  body.in-app .lzn-bot:has(.lzn-stack > *) .lzn-bubble { opacity: 0; pointer-events: none; }
+}

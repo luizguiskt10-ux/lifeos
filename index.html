@@ -15,6 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="bot/lzn-bot.css"><link rel="stylesheet" href="bot/lifeos-bot.css">
 <style>
 /* VOICE: a ilha de edição da LZN às 2h — cinema esportivo, preciso, sem enfeite
    IDEA: o dia como uma timeline do Resolve: visor de câmera, REC, timecode correndo
@@ -765,7 +766,10 @@ function showUser(u) {
     go(location.hash.slice(1) || "inicio");
     loadEverything(); timer = setInterval(refreshAll, 60000);
   }
+  document.dispatchEvent(new CustomEvent("lifeos:user", { detail: { user } })); // LZN BOT monta/desmonta
 }
+// ponte para o LZN BOT (bot/lifeos-bot.js): mesma sessão, mesmos dados, mesma navegação
+window.lifeOS = { sb, S, go: (v, f) => go(v, f), get user() { return user; } };
 function loadEverything() { refreshAll(); }
 // tudo recarrega junto: o que você lançar no celular aparece no Mac (e vice-versa)
 async function refreshAll() { await Promise.all([loadPrefs(), loadHabits(), loadFin()]); loadCal(); loadGoals(); loadBooks(); loadHealth(); loadDay(); loadIdeas(); loadAgenda(); if ($("v-mac").classList.contains("on")) loadDevices(); }
@@ -924,7 +928,7 @@ async function loadAgenda() {
   $("bApprove").hidden = !plan || plan.status === "aprovado";
   S.items = [];
   if (plan) { const { data } = await sb.from("plan_items").select("id,title,starts_at,ends_at,done_at,is_fixed").eq("plan_id", plan.id).order("starts_at", { ascending: true, nullsFirst: false }); S.items = data || []; }
-  renderAgenda(); renderPano(); checkReminders();
+  renderAgenda(); renderPano(); checkReminders(); document.dispatchEvent(new Event("lifeos:agenda"));
 }
 // tipo do bloco → cor (segue o tema)
 function kindOf(t) {
@@ -1017,6 +1021,7 @@ function checkReminders() {
     const dt = Date.parse(i.starts_at) - now;
     if (dt > 0 && dt <= 5 * 60000) {
       warned.add(i.id); toast(`⏰ Em ${Math.max(1, Math.round(dt / 60000))} min: ${i.title}`);
+      document.dispatchEvent(new CustomEvent("lifeos:reminder", { detail: { item: i, minutes: Math.max(1, Math.round(dt / 60000)) } }));
       if ("Notification" in window && Notification.permission === "granted") try { new Notification("LIFE OS", { body: `Em ${Math.max(1, Math.round(dt / 60000))} min: ${i.title}`, icon: "icon-512.png" }); } catch (e) {}
     }
   });
@@ -1489,5 +1494,8 @@ sb.auth.getSession().then(({ data }) => { if (!data.session) { $("auth").hidden 
 addEventListener("online", () => toast("✓ Conexão de volta"));
 }
 </script>
+<!-- LZN BOT: personagem 3D + voz + avisos (bot/). Three.js pela mesma CDN do Supabase. -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" src="bot/lifeos-bot.js"></script>
 </body>
 </html>
