@@ -306,6 +306,7 @@ details.add[open]>summary{border-style:solid;color:var(--ink);margin-bottom:10px
 .now::after{content:"";flex:1;height:1px;background:var(--grad)}
 </style>
 <script>try{const t=localStorage.getItem("lifeos.theme");if(t&&t!=="neon")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="fx/ambient.css">
 </head>
 <body>
 <div class="fx" aria-hidden="true">
@@ -1496,6 +1497,7 @@ addEventListener("online", () => toast("✓ Conexão de volta"));
 </script>
 <!-- LZN BOT: personagem 3D + voz + avisos (bot/). Three.js pela mesma CDN do Supabase. -->
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script src="fx/ambient.js" defer></script>
 <script type="module" src="bot/lifeos-bot.js"></script>
 </body>
 </html>

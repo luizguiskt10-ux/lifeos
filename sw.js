@@ -6,12 +6,12 @@
 //  - Leituras do banco (GET /rest/v1): rede primeiro; sem rede, a última resposta. Gravações nunca passam pelo cache.
 //  - Login, funções (Life AI, calendário) e qualquer POST/PATCH/DELETE: sempre direto na rede.
 // Para publicar mudanças no app shell, suba o número da VERSAO.
-const VERSAO = "lifeos-v2";
+const VERSAO = "lifeos-v3";
 const SHELL = `${VERSAO}-shell`;
 const DADOS = `${VERSAO}-dados`;
 const ARQUIVOS = ["./", "./index.html", "./manifest.json", "./icon.svg", "./icon-512.png", "./apple-touch-icon.png",
   // LZN BOT: o mascote também abre sem internet (o three.js da jsdelivr entra no cache no primeiro uso)
-  "./bot/lzn-bot-core.js", "./bot/lzn-voice.js", "./bot/lzn-bot.js", "./bot/lzn-bot.css", "./bot/lifeos-bot.js", "./bot/lifeos-bot.css"];
+  "./bot/lzn-bot-core.js", "./bot/lzn-voice.js", "./bot/lzn-bot.js", "./bot/lzn-bot.css", "./bot/lifeos-bot.js", "./bot/lifeos-bot.css", "./fx/ambient.css", "./fx/ambient.js"];
 const SUPABASE = "uhrrtgklkpjidvmicivn.supabase.co";
 
 self.addEventListener("install", (e) => {
