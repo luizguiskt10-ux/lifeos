@@ -813,13 +813,22 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && us
 
 /* ---------- preferências: nome + visão ---------- */
 async function loadPrefs() {
-  const { data } = await sb.from("user_prefs").select("data").maybeSingle();
+  const { data, error } = await sb.from("user_prefs").select("data").maybeSingle();
+  if (error) return; // sem rede ou erro: mantém o que já está na tela (nunca zera as preferências)
   S.prefs = data?.data || {}; renderHello(); renderVision(); renderDebts();
 }
-async function savePrefs(patch) {
-  S.prefs = { ...S.prefs, ...patch };
-  const { error } = await sb.from("user_prefs").upsert({ user_id: user.id, data: S.prefs, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
-  if (error) toast("Não consegui salvar: " + error.message);
+// Salva só o que mudou, em cima da versão mais nova do servidor.
+// Assim um aparelho (ou uma tela) não apaga o que outro salvou, e uma leitura que falhou não zera tudo.
+// remove: chaves para apagar (ex.: desconectar o calendário).
+async function savePrefs(patch = {}, remove = []) {
+  const apply = (base) => { const p = { ...base, ...patch }; remove.forEach((k) => delete p[k]); return p; };
+  S.prefs = apply(S.prefs);
+  const { data: cur, error: rErr } = await sb.from("user_prefs").select("data").maybeSingle();
+  if (rErr) { toast("Sem conexão: não consegui salvar agora"); return false; }
+  const merged = apply(cur?.data || {});
+  const { error } = await sb.from("user_prefs").upsert({ user_id: user.id, data: merged, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+  if (error) { toast("Não consegui salvar: " + error.message); return false; }
+  S.prefs = merged; return true;
 }
 const QUOTES = ["Constância vence intensidade. O que fazemos hoje?", "Um corte de cada vez. O filme aparece.", "Foco no take de agora.", "Pouco todo dia é muito no fim do mês.", "Planeje o dia como uma timeline: blocos claros, respiros entre eles."];
 function renderHello() {
@@ -1096,9 +1105,9 @@ $("calForm").addEventListener("submit", async (e) => {
   const { data, error } = await sb.functions.invoke("cal-feed", { body: { url, from: d0.toISOString(), to: addDays(d0, 1).toISOString() } });
   b.disabled = false; b.textContent = "Conectar";
   if (error || !Array.isArray(data?.events)) { let m = ""; try { m = (await error?.context?.json())?.error || ""; } catch (x) {} return toast("Não consegui ler esse calendário" + (m ? ": " + m : "")); }
-  await savePrefs({ calUrl: url }); $("calUrl").value = ""; toast(`📅 Calendário conectado · ${data.events.length} evento(s) hoje`); loadCal();
+  if (!(await savePrefs({ calUrl: url }))) return; $("calUrl").value = ""; toast(`📅 Calendário conectado · ${data.events.length} evento(s) hoje`); loadCal();
 });
-$("bCalOff").addEventListener("click", async (e) => { if (!sure(e.target, "desconectar?")) return; const p = { ...S.prefs }; delete p.calUrl; S.prefs = p; await savePrefs({}); loadCal(); toast("Calendário desconectado"); });
+$("bCalOff").addEventListener("click", async (e) => { if (!sure(e.target, "desconectar?")) return; await savePrefs({}, ["calUrl"]); loadCal(); toast("Calendário desconectado"); });
 
 /* ---------- LIFE AI: montar rotina ---------- */
 const DUR = [[/reuni|call|meet|cliente|briefing|alinhament/i, 60], [/edit|montag|corte|\bcor\b|color|finaliz|rough|tratament|legenda/i, 120], [/render|export|backup|upload|enviar|entreg/i, 30], [/almo[cç]|janta|jantar/i, 60], [/caf[eé]|lanche/i, 20], [/academia|treino|corr|muscula|yoga|bike/i, 60], [/\bler\b|leitura|livro/i, 30], [/e-?mail|whats|mensag|respond|liga[rç]/i, 30], [/grava|filmag|\bset\b|capta|di[aá]ria/i, 180], [/roteir|planej|estud|pesquis|or[cç]amento/i, 60], [/banho|arrumar|deslocament|tr[aâ]nsito|ir para|ir ao|ir na/i, 30]];
@@ -1623,6 +1632,10 @@ document.addEventListener("click", async (e) => {
 sb.auth.getSession().then(({ data }) => { if (!data.session) { $("auth").hidden = false; } });
 
 addEventListener("online", () => toast("✓ Conexão de volta"));
+// enquanto um campo está em foco (teclado aberto no celular), o LZN BOT sai de cena
+const isField = (el) => el && el.matches?.("input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea, select, [contenteditable]");
+document.addEventListener("focusin", (e) => { if (isField(e.target) && !e.target.closest(".lzn-panel")) document.body.classList.add("typing"); });
+document.addEventListener("focusout", () => setTimeout(() => { if (!isField(document.activeElement)) document.body.classList.remove("typing"); }, 50));
 }
 </script>
 <!-- LZN BOT: personagem 3D + voz + avisos (bot/). Three.js pela mesma CDN do Supabase. -->

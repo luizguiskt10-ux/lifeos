@@ -85,7 +85,10 @@
 
 /* celular: o bot fica acima da barra de abas (60px + área segura) */
 @media (max-width: 959px) {
-  body.in-app { --lzn-offset: 12px; }
+  /* menor no celular: não cobre textos e campos (era 172×204) */
+  body.in-app { --lzn-offset: 12px; --lzn-stage-w: 112px; --lzn-stage-h: 134px; }
+  /* enquanto você digita, ele sai de cena para não ficar em cima do campo nem do teclado */
+  body.in-app.typing .lzn-stage, body.in-app.typing .lzn-bubble { opacity: 0; pointer-events: none; transform: translateY(40px); transition: opacity .2s, transform .2s; }
   body.in-app .lzn-stage { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
   body.in-app .lzn-stack { bottom: calc(68px + env(safe-area-inset-bottom, 0px) + var(--lzn-stage-h) + 6px); }
   body.in-app .lzn-bubble { bottom: calc(68px + env(safe-area-inset-bottom, 0px) + var(--lzn-stage-h) * 0.72); }
