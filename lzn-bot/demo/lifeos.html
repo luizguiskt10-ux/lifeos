@@ -112,8 +112,8 @@ kbd{font:500 11px "JetBrains Mono",monospace;border:1px solid var(--line2);borde
   --lzn-blur: 22px;
   --lzn-z: 900;
   --lzn-ease: cubic-bezier(0.2, 0.9, 0.2, 1);
-  --lzn-stage-w: 210px;
-  --lzn-stage-h: 250px;
+  --lzn-stage-w: 172px;
+  --lzn-stage-h: 204px;
   --lzn-offset: 20px;
   --lzn-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
@@ -426,7 +426,7 @@ kbd{font:500 11px "JetBrains Mono",monospace;border:1px solid var(--line2);borde
 /* desktop: o bot mora no rodapé da barra lateral (232px), nunca em cima dos dados;
    balões, avisos e painel abrem logo ao lado, no começo da área de conteúdo */
 @media (min-width: 960px) {
-  body.in-app { --lzn-stage-w: 200px; --lzn-stage-h: 238px; }
+  body.in-app { --lzn-stage-w: 168px; --lzn-stage-h: 200px; }
   body.in-app .lzn-stage { left: 16px; right: auto; bottom: 6px; }
   body.in-app .lzn-stage[data-peek="right"] { transform: translateY(64%); }   /* desvio: abaixa atrás da borda */
   body.in-app .lzn-bubble { left: calc(16px + var(--lzn-stage-w) * 0.74); right: auto; bottom: calc(6px + var(--lzn-stage-h) * 0.7); transform-origin: 0 100%; }
@@ -435,7 +435,7 @@ kbd{font:500 11px "JetBrains Mono",monospace;border:1px solid var(--line2);borde
   body.in-app .lzn-panel { left: 248px; right: auto; bottom: 16px; transform-origin: 0 100%; }
 }
 @media (min-width: 960px) and (max-height: 780px) {
-  body.in-app { --lzn-stage-w: 176px; --lzn-stage-h: 208px; }
+  body.in-app { --lzn-stage-w: 140px; --lzn-stage-h: 166px; }
 }
 
 /* o Life OS estiliza todo <button> (pílula, gradiente animado no hover, escala no clique)
@@ -523,7 +523,6 @@ kbd{font:500 11px "JetBrains Mono",monospace;border:1px solid var(--line2);borde
 <script type="module">
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 // ===== bot/lzn-bot-core.js =====
 /*
  * LZN BOT — núcleo 3D (personagem + máquina de estados)
@@ -547,7 +546,6 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
  *   core.refreshTheme()       // relê --lzn-light / --cy (o observer já faz isso ao trocar data-theme)
  *   core.dispose()
  */
-
 
 
 const BOT_STATES = ['idle', 'hover', 'listening', 'thinking', 'searching', 'success', 'sleep', 'deliver'];
@@ -583,22 +581,6 @@ function wordmark(text, w = 512, h = 256, size = 150) {
 }
 
 /* Grão fino para o tecido (identidade granulada do Live OS). */
-function grainTex() {
-  const t = canvasTex(128, 128);
-  const img = t.ctx.createImageData(128, 128);
-  for (let i = 0; i < img.data.length; i += 4) {
-    const v = 110 + Math.random() * 90;
-    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
-    img.data[i + 3] = 255;
-  }
-  t.ctx.putImageData(img, 0, 0);
-  t.tex.colorSpace = THREE.NoColorSpace;
-  t.tex.wrapS = t.tex.wrapT = THREE.RepeatWrapping;
-  t.tex.repeat.set(3, 3);
-  t.tex.needsUpdate = true;
-  return t.tex;
-}
-
 function radialTex(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)', size = 128) {
   const t = canvasTex(size, size);
   const g = t.ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
@@ -746,249 +728,271 @@ const tint = (c, k) => c.clone().lerp(new THREE.Color(0xffffff), k);
 const cssColor = (c) => `#${c.getHexString()}`;
 
 /* ---------- construção do personagem ---------- */
-const UPPER = 0.27, FORE = 0.27;   // comprimento do braço (ombro→cotovelo, cotovelo→mão)
+/* braços invisíveis: só existem para levar as mãos flutuantes até onde precisam (IK) */
+const UPPER = 0.3, FORE = 0.3;
+const GR = 0.5;            // raio da cúpula
+const GC = 0.72;           // altura do centro da cúpula (no tronco)
 
-/* aba do boné: meia-lua que nasce da borda da copa e avança para a frente */
-function brimGeometry(ri, reach) {
-  const s = new THREE.Shape();
-  const A = 1.2, n = 28;
-  for (let i = 0; i <= n; i++) { const a = -A + (2 * A * i) / n; const p = [ri * Math.sin(a), ri * Math.cos(a)]; i ? s.lineTo(...p) : s.moveTo(...p); }
-  for (let i = n; i >= 0; i--) {
-    const a = -A + (2 * A * i) / n;
-    const k = Math.pow(Math.cos((a / A) * (Math.PI / 2)), 0.8);       // some nas laterais
-    s.lineTo(ri * 1.03 * Math.sin(a), ri * Math.cos(a) + reach * k);
+/* paleta do tema: --cy, --bl, --vi (a mesma do gradiente do Life OS) */
+function readPalette() {
+  const fb = ['#3DE8FF', '#2F4BFF', '#8A5CFF'];
+  try {
+    const cs = getComputedStyle(document.documentElement);
+    return ['--cy', '--bl', '--vi'].map((k, i) => new THREE.Color(cs.getPropertyValue(k).trim() || fb[i]));
+  } catch (e) { return fb.map((c) => new THREE.Color(c)); }
+}
+
+/* aura: três manchas desfocadas nas cores do tema, com grão (o "orbe granulado") */
+function createAura() {
+  const S = 256;
+  const t = canvasTex(S, S);
+  const { ctx } = t;
+  const noise = document.createElement('canvas'); noise.width = noise.height = S;
+  const nctx = noise.getContext('2d');
+  const id = nctx.createImageData(S, S);
+  for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 34; }
+  nctx.putImageData(id, 0, 0);
+  function draw(pal) {
+    ctx.clearRect(0, 0, S, S);
+    const blob = (x, y, r, c, a) => {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      const rgb = [c.r, c.g, c.b].map((v) => Math.round(v * 255)).join(',');
+      g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(0.55, `rgba(${rgb},${a * 0.35})`); g.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+    };
+    blob(S * 0.38, S * 0.4, S * 0.42, pal[0], 1);
+    blob(S * 0.64, S * 0.5, S * 0.44, pal[1], 1);
+    blob(S * 0.48, S * 0.66, S * 0.4, pal[2], 1);
+    // grão só onde existe cor
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.drawImage(noise, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    // borda some em círculo
+    ctx.globalCompositeOperation = 'destination-in';
+    const m = ctx.createRadialGradient(S / 2, S / 2, S * 0.2, S / 2, S / 2, S / 2);
+    m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = m; ctx.fillRect(0, 0, S, S);
+    ctx.globalCompositeOperation = 'source-over';
+    t.tex.needsUpdate = true;
   }
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2, curveSegments: 24 });
-  g.rotateX(Math.PI / 2);   // plano XY → XZ (frente = +z), espessura para baixo
+  return { tex: t.tex, draw };
+}
+
+/* brilho cromado de 4 pontas (aparece na comemoração) */
+function sparkleTex() {
+  const S = 128;
+  const t = canvasTex(S, S);
+  const { ctx } = t;
+  const c = S / 2;
+  const g = ctx.createRadialGradient(c, c, 0, c, c, c);
+  g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.18, 'rgba(255,255,255,0.25)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.moveTo(c, 4);
+  ctx.quadraticCurveTo(c + 6, c - 6, S - 4, c);
+  ctx.quadraticCurveTo(c + 6, c + 6, c, S - 4);
+  ctx.quadraticCurveTo(c - 6, c + 6, 4, c);
+  ctx.quadraticCurveTo(c - 6, c - 6, c, 4);
+  ctx.fill();
+  t.tex.needsUpdate = true;
+  return t.tex;
+}
+
+/* corpo do fantasma: cúpula + saia que afina e abre numa barra ondulada */
+function ghostGeometry() {
+  const pts = [];
+  pts.push(new THREE.Vector2(0.001, 0.1), new THREE.Vector2(0.3, 0.07), new THREE.Vector2(0.43, 0.02));   // fundo côncavo
+  const skirt = [[0.47, -0.02], [0.455, 0.06], [0.44, 0.16], [0.45, 0.3], [0.475, 0.45], [0.493, 0.6]];
+  for (const [r, y] of skirt) pts.push(new THREE.Vector2(r, y));
+  for (let i = 0; i <= 24; i++) { const a = (i / 24) * (Math.PI / 2); pts.push(new THREE.Vector2(Math.max(0.001, GR * Math.cos(a)), GC + GR * Math.sin(a))); }
+  const g = new THREE.LatheGeometry(pts, 72);
+  g.userData.base = g.attributes.position.array.slice();
   return g;
 }
 
 function buildCharacter(maxAniso) {
-  const grain = grainTex();
-  grain.anisotropy = maxAniso;
   const light = readLight();
+  const pal = readPalette();
   const M = {
-    // casco: grafite acetinado com verniz (lê como capacete, não como bolha de vidro)
-    shell: new THREE.MeshPhysicalMaterial({ color: 0x111114, metalness: 0.25, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.32 }),
-    // visor: preto profundo e espelhado, contrasta com o casco
-    visor: new THREE.MeshPhysicalMaterial({ color: 0x000000, metalness: 0.2, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.03 }),
-    chrome: new THREE.MeshStandardMaterial({ color: 0xececea, metalness: 1, roughness: 0.12 }),
-    gunmetal: new THREE.MeshStandardMaterial({ color: 0x4a4a4f, metalness: 1, roughness: 0.26 }),
-    fabric: new THREE.MeshStandardMaterial({ color: 0x17171a, metalness: 0, roughness: 0.92, bumpMap: grain, bumpScale: 0.6 }),
-    fabricLight: new THREE.MeshStandardMaterial({ color: 0x2a2a2f, metalness: 0, roughness: 0.88, bumpMap: grain, bumpScale: 0.6 }),
-    cap: new THREE.MeshStandardMaterial({ color: 0x232328, metalness: 0.05, roughness: 0.72, bumpMap: grain, bumpScale: 0.35 }),
-    white: new THREE.MeshStandardMaterial({ color: 0xf2f2ef, metalness: 0, roughness: 0.5 }),
+    // casco: grafite profundo com verniz e um brilho de borda na cor do tema
+    shell: new THREE.MeshPhysicalMaterial({ color: 0x08080a, metalness: 0.1, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 0.55, sheenRoughness: 0.22, sheenColor: tint(light, 0.1), envMapIntensity: 0.55 }),
+    visor: new THREE.MeshPhysicalMaterial({ color: 0x000000, metalness: 0.3, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02 }),
+    chrome: new THREE.MeshStandardMaterial({ color: 0xf0f0ee, metalness: 1, roughness: 0.1 }),
+    gunmetal: new THREE.MeshStandardMaterial({ color: 0x3c3c42, metalness: 1, roughness: 0.24 }),
     glow: new THREE.MeshBasicMaterial({ color: tint(light, 0.35), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
   };
-  M.sole = M.white;
-  const glows = [];                                   // tudo que recebe a cor da luz
+  const glows = [];
   const glowMat = () => { const m = M.glow.clone(); glows.push(m); return m; };
 
-  const root = new THREE.Group();          // posição/pulo/giro
-  const hips = new THREE.Group();          // quadril (sentar, agachar)
-  hips.position.y = 0.55;
+  const root = new THREE.Group();
+  const hips = new THREE.Group(); hips.position.y = 0.4;     // flutua: a barra fica acima do chão
   root.add(hips);
-
-  /* pernas + tênis chunky */
+  // sem pernas: grupos vazios mantêm a mesma interface de pose
   const legs = {};
-  for (const side of ['L', 'R']) {
-    const s = side === 'L' ? -1 : 1;
-    const hip = new THREE.Group(); hip.position.set(0.14 * s, 0, 0);
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.13, 6, 14), M.fabricLight);
-    thigh.position.y = -0.12;
-    const knee = new THREE.Group(); knee.position.y = -0.24;
-    const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.078, 16, 12), M.gunmetal);
-    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.11, 6, 14), M.fabricLight);
-    shin.position.y = -0.1;
-    const foot = new THREE.Group(); foot.position.set(0, -0.235, 0.05);
-    const sole = new THREE.Mesh(new RoundedBoxGeometry(0.25, 0.1, 0.4, 3, 0.04), M.white);
-    sole.position.y = -0.03;
-    const upper = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.14, 0.3, 3, 0.06), M.shell);
-    upper.position.set(0, 0.07, -0.03);
-    const toe = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.08, 0.12, 3, 0.035), M.white);
-    toe.position.set(0, 0.04, 0.13);
-    const collarF = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.022, 8, 24), M.white);
-    collarF.rotation.x = Math.PI / 2; collarF.position.set(0, 0.14, -0.04);
-    const lace = new THREE.Mesh(new RoundedBoxGeometry(0.11, 0.02, 0.12, 2, 0.008), M.chrome);
-    lace.position.set(0, 0.135, 0.04);
-    foot.add(sole, upper, toe, collarF, lace);
-    knee.add(kneeCap, shin, foot);
-    hip.add(thigh, knee);
-    hips.add(hip);
-    legs[side] = { hip, knee, foot };
-  }
+  for (const side of ['L', 'R']) { const hip = new THREE.Group(), knee = new THREE.Group(), foot = new THREE.Group(); hip.add(knee); knee.add(foot); hips.add(hip); legs[side] = { hip, knee, foot }; }
 
-  /* tronco: moletom técnico (perfil torneado, ombros largos, cintura fina) */
-  const torso = new THREE.Group(); torso.position.y = 0.06;
+  const torso = new THREE.Group(); torso.position.y = 0.04;
   hips.add(torso);
-  const prof = [[0, -0.02], [0.27, -0.02], [0.31, 0.04], [0.32, 0.18], [0.35, 0.32], [0.38, 0.42], [0.33, 0.5], [0.2, 0.555], [0, 0.565]]
-    .map(([r, y]) => new THREE.Vector2(r, y));
-  const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), M.fabric);
-  body.scale.set(1, 1, 0.8);
-  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.035, 10, 40), M.fabricLight);
-  hem.rotation.x = Math.PI / 2; hem.scale.set(1, 0.8, 1); hem.position.y = 0.0;
-  const pocket = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.12, 0.05, 2, 0.025), M.fabricLight);
-  pocket.position.set(0, 0.13, 0.245); pocket.rotation.x = -0.08;
-  const chest = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.12), new THREE.MeshBasicMaterial({ map: wordmark('LZN'), transparent: true, depthWrite: false, toneMapped: false }));
-  chest.position.set(0, 0.34, 0.288); chest.rotation.x = -0.12;
-  const hood = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.075, 12, 28), M.fabricLight);
-  hood.position.set(0, 0.54, -0.06); hood.rotation.x = Math.PI / 2.4;
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.028, 10, 28), M.chrome);
-  collar.position.y = 0.57; collar.rotation.x = Math.PI / 2;
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.14, 18), M.gunmetal);
-  neck.position.y = 0.62;
-  torso.add(body, hem, pocket, chest, hood, collar, neck);
-  for (const s of [-1, 1]) { // cordões do capuz (brancos, ponteira cromada)
-    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.17, 8), M.white);
-    cord.position.set(0.06 * s, 0.45, 0.255); cord.rotation.x = -0.25;
-    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.04, 10), M.chrome);
-    tip.position.set(0.06 * s, 0.355, 0.278); tip.rotation.x = -0.25;
-    torso.add(cord, tip);
-  }
+  const bodyGeo = ghostGeometry();
+  const body = new THREE.Mesh(bodyGeo, M.shell);
+  // filete cromado na barra
+  const hemLine = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.007, 6, 96), M.chrome);
+  hemLine.rotation.x = Math.PI / 2; hemLine.position.y = -0.02;
+  const chest = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.1), new THREE.MeshBasicMaterial({ map: wordmark('LZN'), transparent: true, depthWrite: false, toneMapped: false, opacity: 0.85 }));
+  chest.position.set(0, 0.3, 0.452); chest.rotation.x = -0.06;
+  torso.add(body, chest);
 
-  /* braços */
+  /* mãos flutuantes (os braços existem, mas não aparecem) */
   const arms = {};
   for (const side of ['L', 'R']) {
     const s = side === 'L' ? -1 : 1;
-    const shoulder = new THREE.Group(); shoulder.position.set(0.37 * s, 0.43, 0);
-    const pad = new THREE.Mesh(new THREE.SphereGeometry(0.105, 18, 14), M.shell);
-    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.13, 6, 12), M.fabric);
-    upperArm.position.y = -UPPER / 2;
+    const shoulder = new THREE.Group(); shoulder.position.set(0.4 * s, 0.72, 0.05);
     const elbow = new THREE.Group(); elbow.position.y = -UPPER;
-    const joint = new THREE.Mesh(new THREE.SphereGeometry(0.064, 14, 10), M.chrome);
-    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.066, 0.11, 6, 12), M.fabric);
-    fore.position.y = -0.11;
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.02, 8, 20), M.white);
-    cuff.position.y = -0.195; cuff.rotation.x = Math.PI / 2;
     const hand = new THREE.Group(); hand.position.y = -FORE;
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.088, 16, 12), M.shell);
-    palm.scale.set(1, 1.05, 0.82);
-    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.05, 4, 8), M.shell);
-    thumb.position.set(-0.07 * s, 0.01, 0.04); thumb.rotation.z = 0.8 * s;
-    const knuckle = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 6, 18, Math.PI), M.chrome);
-    knuckle.position.set(0, -0.02, 0.05); knuckle.rotation.set(0, 0, Math.PI);
-    hand.add(palm, thumb, knuckle);
-    elbow.add(joint, fore, cuff, hand);
-    shoulder.add(pad, upperArm, elbow);
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.088, 20, 14), M.shell);
+    palm.scale.set(0.95, 1.12, 0.8);
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.04, 4, 8), M.shell);
+    thumb.position.set(-0.06 * s, 0.015, 0.03); thumb.rotation.z = 0.8 * s;
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.011, 8, 24), M.chrome);
+    cuff.rotation.x = Math.PI / 2; cuff.position.y = 0.075;
+    hand.add(palm, thumb, cuff);
+    elbow.add(hand);
+    shoulder.add(elbow);
     torso.add(shoulder);
     arms[side] = { shoulder, elbow, hand };
   }
 
-  /* cabeça: capacete grafite, visor preto espelhado com moldura cromada, boné LZN, fones */
-  const R = 0.6, SK = [1.05, 0.9, 0.96];
-  const head = new THREE.Group(); head.position.y = 1.1;
+  /* cabeça = rosto deslizando sobre a cúpula (gira em volta do centro dela) */
+  const head = new THREE.Group(); head.position.y = GC;
   torso.add(head);
-  const skullG = new THREE.Group(); skullG.scale.set(...SK);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(R, 56, 40), M.shell);
-  const PH = Math.PI / 2;                     // phi do centro da frente (+z)
+  const PH = Math.PI / 2;
   const seg = (r, w, t0, t1) => new THREE.SphereGeometry(r, 48, 24, PH - w / 2, w, t0, t1 - t0);
-  const frame = new THREE.Mesh(seg(R * 1.008, 2.22, 1.16, 2.36), M.chrome);
-  const visor = new THREE.Mesh(seg(R * 1.016, 2.1, 1.2, 2.31), M.visor);
+  const frame = new THREE.Mesh(seg(GR * 1.006, 1.98, 1.02, 1.98), M.chrome);
+  const visor = new THREE.Mesh(seg(GR * 1.012, 1.9, 1.06, 1.94), M.visor);
   const eyes = createEyes();
-  const face = new THREE.Mesh(seg(R * 1.022, 1.8, 1.24, 2.26), new THREE.MeshBasicMaterial({ map: eyes.tex, transparent: true, depthWrite: false, toneMapped: false }));
-  skullG.add(skull, frame, visor, face);
+  const face = new THREE.Mesh(seg(GR * 1.018, 1.62, 1.1, 1.9), new THREE.MeshBasicMaterial({ map: eyes.tex, transparent: true, depthWrite: false, toneMapped: false }));
   const eyeGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex('rgba(255,255,255,0.6)'), color: light, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.4 }));
-  eyeGlow.scale.set(1.1, 0.5, 1);
-  eyeGlow.position.set(0, -0.08, 0.66);
+  eyeGlow.scale.set(0.9, 0.42, 1);
+  eyeGlow.position.set(0, -0.02, 0.56);
 
-  // boné LZN: copa em tecido mais claro que o casco, debrum cromado, aba de lado
-  const cap = new THREE.Group();
-  cap.position.set(0, 0.015, -0.01);
-  cap.rotation.set(-0.1, 0, 0.06);
-  const TC = 1.13, RC = R * 1.075;
-  const crownG = new THREE.Group(); crownG.scale.set(...SK);
-  const crown = new THREE.Mesh(new THREE.SphereGeometry(RC, 48, 24, 0, Math.PI * 2, 0, TC), M.cap);
-  const pipe = new THREE.Mesh(new THREE.TorusGeometry(RC * Math.sin(TC), 0.016, 8, 64), M.chrome);
-  pipe.rotation.x = Math.PI / 2; pipe.position.y = RC * Math.cos(TC);
-  const panel = new THREE.Mesh(new THREE.SphereGeometry(RC * 1.004, 32, 12, PH - 0.75 + 0.42, 1.5, 0.5, 0.55),
-    new THREE.MeshBasicMaterial({ map: wordmark('LZN', 512, 256, 168), transparent: true, depthWrite: false, toneMapped: false }));
-  const button = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 10), M.chrome);
-  button.position.y = RC * 0.995;
-  crownG.add(crown, pipe, panel, button);
-  const brim = new THREE.Mesh(brimGeometry(RC * Math.sin(TC) * 0.98, 0.5), [M.cap, M.white]);
-  brim.position.set(0, RC * Math.cos(TC) * SK[1] + 0.01, 0);
-  brim.scale.set(SK[0], 1, SK[2]);
-  const brimTilt = new THREE.Group(); brimTilt.rotation.set(0.2, 0.26, 0); brimTilt.add(brim);
-  cap.add(crownG, brimTilt);
-
-  // fones com anel de luz + microfone
-  const phones = new THREE.Group();
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.73, 0.045, 12, 56, Math.PI), M.gunmetal);
-  const bandPad = new THREE.Mesh(new THREE.TorusGeometry(0.73, 0.03, 8, 40, Math.PI * 0.5), M.fabricLight);
-  bandPad.rotation.z = Math.PI * 0.25; bandPad.position.z = 0.0;
-  phones.add(band, bandPad);
+  // luzes laterais (reagem à voz) e farol no topo
   const phoneRings = [], cups = [];
   for (const s of [-1, 1]) {
-    const cup = new THREE.Group(); cup.position.set(0.71 * s, -0.02, 0); cup.rotation.z = (Math.PI / 2) * s;
-    const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.2, 36), M.shell);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.03, 12, 40), M.chrome);
-    ring.rotation.x = Math.PI / 2; ring.position.y = -0.1;
-    const lightRing = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.016, 8, 40), glowMat());
-    lightRing.rotation.x = Math.PI / 2; lightRing.position.y = -0.112;
-    const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.02, 28), M.gunmetal);
-    plate.position.y = -0.108;
-    cup.add(shell, ring, lightRing, plate);
-    phones.add(cup);
+    const cup = new THREE.Group(); cup.position.set(GR * 0.985 * s, 0.02, 0); cup.rotation.z = (Math.PI / 2) * s;
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.04, 32), M.gunmetal);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.012, 8, 32), M.chrome);
+    rim.rotation.x = Math.PI / 2; rim.position.y = -0.02;
+    const lightRing = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.012, 8, 32), glowMat());
+    lightRing.rotation.x = Math.PI / 2; lightRing.position.y = -0.024;
+    cup.add(disc, rim, lightRing);
+    head.add(cup);
     phoneRings.push(lightRing); cups.push(cup);
   }
-  const boom = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.74, -0.1, 0.08), new THREE.Vector3(-0.66, -0.34, 0.38), new THREE.Vector3(-0.36, -0.47, 0.56)]), 24, 0.016, 8), M.gunmetal);
-  const micTip = new THREE.Mesh(new THREE.SphereGeometry(0.035, 14, 10), glowMat());
-  micTip.position.set(-0.34, -0.475, 0.565);
-  const micBase = new THREE.Mesh(new THREE.SphereGeometry(0.042, 14, 10), M.shell);
-  micBase.position.copy(micTip.position);
-  phones.add(boom, micBase, micTip);
-  head.add(skullG, eyeGlow, cap, phones);
+  const stub = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.024, 0.07, 12), M.chrome);
+  stub.position.y = GR + 0.02;
+  const micBase = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), M.gunmetal);
+  micBase.position.y = GR + 0.065;
+  const micTip = new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 12), glowMat());
+  micTip.position.y = GR + 0.07;
+  head.add(frame, visor, face, eyeGlow, stub, micBase, micTip);
 
-  /* anéis de energia + partículas + holograma + sombra */
-  const fx = new THREE.Group(); fx.position.y = 1.05;
+  /* aura granulada nas cores do tema (atrás do corpo) */
+  const aura = createAura();
+  aura.draw(pal);
+  const auraSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: aura.tex, transparent: true, depthWrite: false, opacity: 0.4, toneMapped: false }));
+  auraSprite.scale.set(2.1, 2.1, 1);
+  auraSprite.position.set(0, 1.05, -0.9);
+  auraSprite.renderOrder = -1;
+
+  /* anéis, partículas, brilhos, holograma, sombra */
+  const fx = new THREE.Group(); fx.position.y = 1.16;
   const rings = [];
   for (let i = 0; i < 2; i++) {
     const g = new THREE.Group();
-    const core = new THREE.Mesh(new THREE.TorusGeometry(0.92 + i * 0.16, 0.008, 6, 128), glowMat());
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.92 + i * 0.16, 0.032, 6, 128), glowMat());
+    const core = new THREE.Mesh(new THREE.TorusGeometry(0.72 + i * 0.12, 0.007, 6, 128), glowMat());
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.72 + i * 0.12, 0.028, 6, 128), glowMat());
     g.add(core, halo);
     g.rotation.set(Math.PI / 2 + (i ? -0.5 : 0.35), 0, i ? 0.4 : -0.25);
     fx.add(g);
     rings.push({ g, core, halo });
   }
-  const N = 140;
+  const N = 120;
   const pos = new Float32Array(N * 3);
   const seeds = new Float32Array(N * 3);
   for (let i = 0; i < N; i++) {
     seeds[i * 3] = Math.random() * Math.PI * 2;
-    seeds[i * 3 + 1] = 0.6 + Math.random() * 0.8;
+    seeds[i * 3 + 1] = 0.5 + Math.random() * 0.6;
     seeds[i * 3 + 2] = Math.random() * 2 - 1;
   }
   const pGeo = new THREE.BufferGeometry();
   pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const pMat = new THREE.PointsMaterial({ size: 0.035, map: radialTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, color: tint(light, 0.3) });
+  const pMat = new THREE.PointsMaterial({ size: 0.03, map: radialTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, color: tint(light, 0.3) });
   glows.push(pMat);
   const particles = new THREE.Points(pGeo, pMat);
   fx.add(particles);
 
+  const sTex = sparkleTex();
+  const SPARK = [[-0.62, 0.42, 0.2, 0.22], [0.66, 0.3, 0.15, 0.16], [0.5, 0.72, -0.1, 0.12], [-0.42, -0.2, 0.35, 0.12], [0.08, 0.86, 0.1, 0.15], [-0.75, 0.05, -0.2, 0.1], [0.7, -0.28, 0.3, 0.13]];
+  const sparkles = SPARK.map(([x, y, z, s], i) => {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sTex, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, color: i % 2 ? tint(pal[0], 0.6) : 0xffffff }));
+    sp.position.set(x, y, z); sp.userData.s = s; sp.userData.ph = i * 1.7;
+    fx.add(sp);
+    return sp;
+  });
+
   const holo = createHolo();
-  const holoMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.53), new THREE.MeshBasicMaterial({ map: holo.tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }));
-  holoMesh.position.set(0.62, 1.12, 0.62);
+  const holoMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.44), new THREE.MeshBasicMaterial({ map: holo.tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }));
+  holoMesh.position.set(0.56, 1.02, 0.55);
   holoMesh.rotation.y = -0.5;
 
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.85), new THREE.MeshBasicMaterial({ map: radialTex('rgba(0,0,0,0.8)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false }));
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.6), new THREE.MeshBasicMaterial({ map: radialTex('rgba(0,0,0,0.7)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.005;
+  // reflexo da cor do tema no "chão", embaixo do fantasma
+  const floorGlow = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.5), new THREE.MeshBasicMaterial({ map: radialTex('rgba(255,255,255,0.8)'), color: tint(light, 0.2), transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  floorGlow.rotation.x = -Math.PI / 2;
+  floorGlow.position.y = 0.01;
+  shadow.add(floorGlow); floorGlow.rotation.x = 0; floorGlow.position.set(0, 0, 0.002);
 
-  root.add(fx, holoMesh);
+  root.add(fx, holoMesh, auraSprite);
+
+  /* barra ondulada: só os vértices de baixo se mexem */
+  const posAttr = bodyGeo.attributes.position, base = bodyGeo.userData.base;
+  function waveHem(t, amp) {
+    const a = posAttr.array;
+    for (let i = 0; i < a.length; i += 3) {
+      const y = base[i + 1];
+      if (y > 0.3) continue;
+      const x = base[i], z = base[i + 2];
+      const w = Math.pow(1 - Math.max(0, y + 0.02) / 0.32, 2) * amp;
+      const ph = Math.atan2(x, z) * 5 + t * 2.2;
+      const k = 1 + w * 0.045 * Math.sin(ph + 1.2);
+      a[i] = x * k; a[i + 2] = z * k;
+      a[i + 1] = y + w * 0.045 * Math.sin(ph);
+    }
+    posAttr.needsUpdate = true;
+    bodyGeo.computeVertexNormals();
+  }
+  hemLine.visible = false;   // a barra ondula; um anel rígido brigaria com ela
 
   function setLight(c) {
+    const p = readPalette();
     for (const m of glows) m.color.copy(tint(c, 0.35));
     pMat.color.copy(tint(c, 0.3));
     eyeGlow.material.color.copy(c);
+    M.shell.sheenColor.copy(tint(c, 0.15));
+    floorGlow.material.color.copy(tint(c, 0.2));
+    sparkles.forEach((sp, i) => { if (i % 2) sp.material.color.copy(tint(p[0], 0.6)); });
+    aura.draw(p);
     eyes.setColor(c);
     holo.setColor(c);
   }
   setLight(light);
 
   return {
-    root, shadow, hips, torso, head, cap, legs, arms, eyes, eyeGlow, phoneRings, cups, micTip, rings, particles, seeds, holo, holoMesh,
+    root, shadow, hips, torso, head, legs, arms, eyes, eyeGlow, phoneRings, cups, micTip, rings, particles, seeds, holo, holoMesh,
+    aura: auraSprite, sparkles, waveHem, floorGlow,
     materials: M, setLight,
   };
 }
@@ -998,16 +1002,17 @@ function targetPose(state, t, ctx) {
   const { look, idleAct, reduced, audio, actT } = ctx;
   const amp = reduced ? 0.35 : 1;
   const p = {
-    rootY: 0, rootRotY: 0, rootX: 0, hipsY: 0.55, torsoX: 0, torsoZ: 0, breath: 0.012 * Math.sin(t * 1.7) * amp,
+    rootY: 0.035 * Math.sin(t * 1.5) * amp, rootRotY: 0, rootX: 0, hipsY: 0.4, torsoX: 0, torsoZ: 0, breath: 0.012 * Math.sin(t * 1.7) * amp,
     headX: -look.y * 0.22, headY: look.x * 0.5, headZ: 0,
-    shLx: 0.05, shLy: 0, shLz: -0.12, elLx: -0.15, elLy: 0, elLz: 0, shRx: 0.05, shRy: 0, shRz: 0.12, elRx: -0.15, elRy: 0, elRz: 0,
+    shLx: -0.25, shLy: 0, shLz: -0.26, elLx: -0.95, elLy: 0, elLz: 0, shRx: -0.25, shRy: 0, shRz: 0.26, elRx: -0.95, elRy: 0, elRz: 0,
     hipLx: 0, hipRx: 0, kneeLx: 0, kneeRx: 0,
     expr: 'normal', bright: 1, lookX: look.x, lookY: look.y,
     rings: 0, ringSpeed: 0.4, particles: 0, holo: 0, phone: 0.15, mic: 0.1, speed: 7,
-    ik: null,                 // mãos que vão até um ponto (fone, queixo, holograma, joelhos)
+    aura: 0.55, sparkle: 0, hem: 1,
+    ik: null,                 // mãos que vão até um ponto (lateral da cabeça, queixo, holograma, colo)
   };
-  const sway = Math.sin(t * 0.9) * 0.04 * amp;
-  p.shLz += sway; p.shRz += sway;
+  const sway = Math.sin(t * 1.5 - 0.6) * 0.06 * amp;   // mãos flutuam um pouco atrasadas em relação ao corpo
+  p.shLx += sway; p.shRx += sway;
 
   switch (state) {
     case 'idle': {
@@ -1016,7 +1021,7 @@ function targetPose(state, t, ctx) {
       if (idleAct === 'tilt') { p.headZ = 0.24; p.headX -= 0.08; }
       if (idleAct === 'glance') { p.headY = Math.sin(actT * 3) * 0.7; p.lookX = Math.sin(actT * 3); }
       if (idleAct === 'stretch') { p.shLz = -2.6; p.shRz = 2.6; p.elLx = -0.3; p.elRx = -0.3; p.torsoX = -0.08; p.expr = 'closed'; }
-      if (idleAct === 'hop') { p.rootY = Math.max(0, Math.sin(actT * 9)) * 0.12 * amp; }
+      if (idleAct === 'hop') { p.rootY += Math.max(0, Math.sin(actT * 9)) * 0.1 * amp; p.hem = 1.8; }
       if (idleAct === 'phones') { p.ik = [['R', 'cup']]; p.headZ = -0.14; p.phone = 0.6; }
       break;
     }
@@ -1035,7 +1040,7 @@ function targetPose(state, t, ctx) {
       p.ik = [['R', 'cup']];                                   // mão no fone
       p.mic = 0.5 + clamp(audio, 0, 1) * 0.5;
       p.phone = 0.45 + clamp(audio, 0, 1) * 0.55 + Math.sin(t * 6) * 0.08;
-      p.rings = 0.25; p.ringSpeed = 0.8;
+      p.rings = 0.25; p.ringSpeed = 0.8; p.aura = 0.6;
       break;
     }
     case 'thinking': {
@@ -1043,27 +1048,27 @@ function targetPose(state, t, ctx) {
       p.headZ = 0.12 + Math.sin(t * 2.2) * 0.06 * amp; p.headX = -0.1; p.headY = 0.22; p.lookX = 0.5; p.lookY = 0.45;
       p.ik = [['L', 'chin']];                                  // mão no queixo
       p.shRz = 0.35 + Math.sin(t * 4) * 0.12 * amp;
-      p.rings = 0.9; p.ringSpeed = 2.2; p.particles = 0.9; p.phone = 0.5;
-      p.rootY = (0.03 + Math.sin(t * 3) * 0.02) * amp;
+      p.rings = 0.9; p.ringSpeed = 2.2; p.particles = 0.9; p.phone = 0.5; p.aura = 0.75; p.hem = 1.4;
+      p.rootY = (0.05 + Math.sin(t * 3) * 0.025) * amp;
       break;
     }
     case 'searching': {
       p.expr = 'scan';
-      p.headY = 0.55; p.headX = 0.05; p.lookX = 0.8; p.lookY = 0.1;
+      p.headY = 0.38; p.headX = 0.05; p.lookX = 0.8; p.lookY = 0.1;
       p.ik = [['R', 'holo']];                                  // mão operando o holograma
       p.shLx = -0.35; p.elLx = -0.9; p.shLz = -0.2;
-      p.holo = 1; p.rings = 0.45; p.ringSpeed = 1.4; p.particles = 0.35;
+      p.holo = 1; p.rings = 0.45; p.ringSpeed = 1.4; p.particles = 0.35; p.aura = 0.6;
       break;
     }
     case 'success': {
       const k = Math.min(actT, 1.4);
       p.expr = 'happy'; p.bright = 1.15;
-      p.rootY = Math.max(0, Math.sin(k * Math.PI / 0.7)) * 0.2 * amp * (k < 1.4 ? 1 : 0);
+      p.rootY = Math.max(0, Math.sin(k * Math.PI / 0.7)) * 0.22 * amp * (k < 1.4 ? 1 : 0);
       p.rootRotY = reduced ? 0 : (k < 0.7 ? (k / 0.7) * Math.PI * 2 : Math.PI * 2);
       p.shLz = -2.5; p.shRz = 2.5; p.elLx = -0.2; p.elRx = -0.2;
       p.headX = -0.15;
       p.hipLx = -0.25; p.kneeLx = 0.5;
-      p.rings = 1; p.ringSpeed = 3; p.particles = 1; p.speed = 14;
+      p.rings = 1; p.ringSpeed = 3; p.particles = 1; p.speed = 14; p.aura = 0.95; p.sparkle = 1; p.hem = 2;
       break;
     }
     case 'deliver': { // aparece para entregar notificação: aceno
@@ -1078,11 +1083,12 @@ function targetPose(state, t, ctx) {
     }
     case 'sleep': {
       p.expr = 'closed'; p.bright = 0.55;
-      // sentado, abraçando os joelhos, cabeça apoiada
-      p.hipsY = 0.17; p.hipLx = -2.0; p.hipRx = -2.0; p.kneeLx = 2.2; p.kneeRx = 2.2;
-      p.torsoX = 0.26 + Math.sin(t * 0.8) * 0.015;
-      p.headX = 0.16; p.headY = 0.1; p.headZ = 0.2;
-      p.ik = [['L', 'knee'], ['R', 'knee']];
+      // pousa perto do chão, rosto para baixo, mãos juntas na frente; a barra quase para
+      p.hipsY = 0.16; p.rootY = 0.012 * Math.sin(t * 0.8);
+      p.torsoX = 0.1 + Math.sin(t * 0.8) * 0.012;
+      p.headX = 0.26; p.headY = 0.1; p.headZ = 0.1;
+      p.ik = [['L', 'lap'], ['R', 'lap']];
+      p.aura = 0.14; p.hem = 0.25;
       p.breath = 0.02 * Math.sin(t * 0.8);
       p.lookX = 0; p.lookY = 0; p.phone = 0.05; p.speed = 3;
       break;
@@ -1108,8 +1114,8 @@ function createBotCore(canvas, options = {}) {
 
   // enquadramento: personagem ocupa o palco (cabeça + pulo cabem, sem sobra em cima)
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
-  camera.position.set(0, 1.25, 6.1);
-  camera.lookAt(0, 1.13, 0);
+  camera.position.set(0, 1.15, 4.9);
+  camera.lookAt(0, 1.0, 0);
 
   // luz: chave suave, contraluz forte (borda cromada) e preenchimento baixo
   const key = new THREE.DirectionalLight(0xffffff, 1.7); key.position.set(-2.5, 4, 3);
@@ -1176,14 +1182,14 @@ function createBotCore(canvas, options = {}) {
   const _qS = new THREE.Quaternion(), _qE = new THREE.Quaternion(), _qI = new THREE.Quaternion(), _e = new THREE.Euler();
   const POLE = {
     cup: (s) => new THREE.Vector3(s, -0.45, 0.15), chin: (s) => new THREE.Vector3(s, -0.9, 0.35),
-    holo: (s) => new THREE.Vector3(s * 0.8, -1, -0.1), knee: (s) => new THREE.Vector3(s, 0.1, 0.25),
+    holo: (s) => new THREE.Vector3(s * 0.8, -1, -0.1), lap: (s) => new THREE.Vector3(s, -0.2, 0.3),
   };
   function ikTarget(side, what, out) {
     const s = side === 'L' ? -1 : 1;
-    if (what === 'cup') return C.cups[side === 'L' ? 0 : 1].localToWorld(out.set(-0.05, -0.2, 0.06));
-    if (what === 'chin') return C.head.localToWorld(out.set(0.05 * s, -0.5, 0.42));
-    if (what === 'holo') return C.holoMesh.localToWorld(out.set(-0.3, -0.12, 0.03));
-    if (what === 'knee') return C.legs[side].knee.localToWorld(out.set(0.02 * s, 0.03, 0.12));
+    if (what === 'cup') return C.head.localToWorld(out.set(0.6 * s, 0.02, 0.1));
+    if (what === 'chin') return C.head.localToWorld(out.set(0.06 * s, -0.4, 0.5));
+    if (what === 'holo') return C.holoMesh.localToWorld(out.set(-0.25, -0.1, 0.03));
+    if (what === 'lap') return C.torso.localToWorld(out.set(0.07 * s, 0.24, 0.56));
     return null;
   }
   function solveArm(side, what, p) {
@@ -1273,8 +1279,19 @@ function createBotCore(canvas, options = {}) {
     C.arms.R.shoulder.rotation.set(cur.shRx, cur.shRy, cur.shRz);
     C.arms.L.elbow.rotation.set(cur.elLx, cur.elLy, cur.elLz);
     C.arms.R.elbow.rotation.set(cur.elRx, cur.elRy, cur.elRz);
-    C.legs.L.hip.rotation.x = cur.hipLx; C.legs.R.hip.rotation.x = cur.hipRx;
-    C.legs.L.knee.rotation.x = cur.kneeLx; C.legs.R.knee.rotation.x = cur.kneeRx;
+    C.waveHem(t, reduced ? cur.hem * 0.4 : cur.hem);
+
+    // aura granulada respira com o estado; brilhos cromados na comemoração
+    C.aura.material.opacity = clamp(cur.aura, 0, 1) * (0.92 + 0.08 * Math.sin(t * 1.3));
+    const as = 2.1 * (0.94 + 0.06 * Math.sin(t * 0.9)) * (0.9 + cur.aura * 0.2);
+    C.aura.scale.set(as, as, 1);
+    for (const sp of C.sparkles) {
+      const tw = Math.max(0, Math.sin(t * 5 + sp.userData.ph));
+      sp.visible = cur.sparkle > 0.01;
+      sp.material.opacity = cur.sparkle * (0.35 + 0.65 * tw);
+      const k = sp.userData.s * (0.5 + 0.7 * tw) * (0.4 + cur.sparkle * 0.6);
+      sp.scale.set(k, k, 1); sp.material.rotation = t * 0.6 + sp.userData.ph;
+    }
 
     // olhos
     C.eyes.draw({ expr: tp.expr, blink, lookX: clamp(cur.lookX, -1, 1), lookY: clamp(cur.lookY, -1, 1), bright: Math.min(cur.bright, 1), scan: (t * 0.8) % 1 });
@@ -1311,7 +1328,7 @@ function createBotCore(canvas, options = {}) {
     if (C.holoMesh.visible) C.holo.draw(t);
 
     // sombra acompanha o pulo
-    const sh = 1 - clamp(cur.rootY, 0, 0.5);
+    const sh = 1 - clamp(cur.rootY + cur.hipsY - 0.4, 0, 0.5) + (0.4 - Math.min(cur.hipsY, 0.4)) * 0.6;
     C.shadow.scale.set(sh, sh, 1);
     C.shadow.material.opacity = 0.9 * sh;
   }

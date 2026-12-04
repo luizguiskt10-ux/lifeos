@@ -102,7 +102,7 @@
 /* desktop: o bot mora no rodapé da barra lateral (232px), nunca em cima dos dados;
    balões, avisos e painel abrem logo ao lado, no começo da área de conteúdo */
 @media (min-width: 960px) {
-  body.in-app { --lzn-stage-w: 200px; --lzn-stage-h: 238px; }
+  body.in-app { --lzn-stage-w: 168px; --lzn-stage-h: 200px; }
   body.in-app .lzn-stage { left: 16px; right: auto; bottom: 6px; }
   body.in-app .lzn-stage[data-peek="right"] { transform: translateY(64%); }   /* desvio: abaixa atrás da borda */
   body.in-app .lzn-bubble { left: calc(16px + var(--lzn-stage-w) * 0.74); right: auto; bottom: calc(6px + var(--lzn-stage-h) * 0.7); transform-origin: 0 100%; }
@@ -111,7 +111,7 @@
   body.in-app .lzn-panel { left: 248px; right: auto; bottom: 16px; transform-origin: 0 100%; }
 }
 @media (min-width: 960px) and (max-height: 780px) {
-  body.in-app { --lzn-stage-w: 176px; --lzn-stage-h: 208px; }
+  body.in-app { --lzn-stage-w: 140px; --lzn-stage-h: 166px; }
 }
 
 /* o Life OS estiliza todo <button> (pílula, gradiente animado no hover, escala no clique)
