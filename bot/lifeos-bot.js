@@ -216,6 +216,7 @@ function mount() {
       placeholder: 'Buscar no Life OS ou dar um comando…', holo: 'BUSCANDO NO LIFE OS',
       notConnectedSub: 'Por enquanto eu busco, abro e acompanho o que está no Life OS.',
     },
+    ...(window.lznBotOptions || {}),   // o app de Mac injeta voz nativa e ajustes próprios
   });
   window.lznBot = bot;
   offs.push(bot.on('action', ({ actionId }) => {

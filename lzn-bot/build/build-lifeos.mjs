@@ -26,3 +26,12 @@ const html = read('lzn-bot/demo/lifeos-template.html')
   .replace('/*@JS@*/', () => js);
 writeFileSync(root + 'lzn-bot/demo/lifeos.html', html);
 console.log('lzn-bot/demo/lifeos.html', (html.length / 1024).toFixed(1) + ' KB');
+
+// Gera lzn-bot/desktop/bot.html: só o robô, fundo transparente, para o app de Mac (WKWebView no painel do LZN DOT).
+// Mesmo código de produção, mais a cola com o Life OS (bot/lifeos-bot.js), tudo num arquivo.
+const glue = strip(read('bot/lifeos-bot.js'));
+const desk = read('lzn-bot/desktop/template.html')
+  .replace('/*@CSS@*/', () => read('bot/lzn-bot.css') + '\n' + read('bot/lifeos-bot.css'))
+  .replace('/*@JS@*/', () => js + '\n// ===== bot/lifeos-bot.js =====\n{\n' + glue + '\n}');
+writeFileSync(root + 'lzn-bot/desktop/bot.html', desk);
+console.log('lzn-bot/desktop/bot.html', (desk.length / 1024).toFixed(1) + ' KB');
