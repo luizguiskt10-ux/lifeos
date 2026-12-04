@@ -1,0 +1,2070 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LZN BOT — demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: estúdio, noturno, preciso — a cara do Live OS.
+   IDEA: a área de trabalho do Live OS com o LZN BOT morando no canto.
+   PICTURE: o próprio personagem 3D, vivo, sobre um palco escuro com luz de recorte.
+   COLOUR and TYPE: preto/grafite/branco com grão; a luz é o único acento. Inter.
+   LAYOUT: marca e relógio no topo, laboratório de estados à esquerda, bot à direita, dock embaixo. */
+:root{color-scheme:dark;--bg:#060607;--ink:#f4f4f1;--muted:rgba(244,244,241,.58);--line:rgba(255,255,255,.11);--lzn-font:"Inter","Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter","Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.scene{position:fixed;inset:0;overflow:hidden;pointer-events:none;
+  background:
+    radial-gradient(60% 70% at 78% 70%,rgba(255,255,255,.10),transparent 60%),
+    radial-gradient(40% 50% at 12% 0%,rgba(255,255,255,.05),transparent 70%),
+    linear-gradient(180deg,#0b0b0c 0%,#060607 60%,#030303 100%)}
+.scene::after{content:"";position:absolute;inset:0;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");opacity:.09;mix-blend-mode:overlay}
+.ghost{position:absolute;right:-4vw;top:8vh;font-weight:800;font-size:min(46vw,620px);line-height:.8;letter-spacing:-.04em;color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.06);transform:skewX(-12deg)}
+.floor{position:absolute;left:0;right:0;bottom:0;height:22vh;background:linear-gradient(180deg,transparent,rgba(255,255,255,.035));border-top:1px solid rgba(255,255,255,.05)}
+.top{position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:24px;padding:clamp(24px,4vw,52px) clamp(20px,5vw,64px) 0}
+.mark{font-weight:800;font-size:clamp(44px,6vw,76px);line-height:.86;letter-spacing:-.035em}
+.mark small{display:block;font-size:.42em;font-weight:500;letter-spacing:.18em;text-align:right;margin-top:.18em}
+.rule{width:46px;height:1px;background:var(--ink);opacity:.5;margin:22px 0 12px}
+.sub{color:var(--muted);font-size:14px;line-height:1.5}
+.clock{text-align:right;font-variant-numeric:tabular-nums}
+.clock b{display:block;font-weight:500;font-size:clamp(30px,3.4vw,44px);letter-spacing:.02em;line-height:1}
+.clock span{font-size:13px;color:var(--muted);letter-spacing:.04em}
+</style>
+<div class="scene" aria-hidden="true"><div class="ghost">LZN</div><div class="floor"></div></div>
+<header class="top">
+  <div>
+    <div class="mark">LZN<small>BOT</small></div>
+    <div class="rule"></div>
+    <div class="sub">Live OS<br>Assistente inteligente</div>
+  </div>
+  <div class="clock"><b id="hh">--:--</b><span id="dd"></span></div>
+</header>
+
+<style>
+.lab{position:relative;margin:clamp(22px,4vh,40px) clamp(20px,5vw,64px) 140px;width:min(430px,calc(100% - 40px));padding:18px;border-radius:20px;background:rgba(16,16,18,.62);border:1px solid var(--line);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 30px 80px -30px #000}
+.lab h2{margin:0;font-size:17px;font-weight:600;display:flex;align-items:center;gap:10px}
+.lab h2 i{width:8px;height:8px;border-radius:50%;background:var(--ink);box-shadow:0 0 10px rgba(255,255,255,.6)}
+.lab p{margin:6px 0 0;color:var(--muted);font-size:13px;line-height:1.45}
+.grp{margin-top:16px}
+.grp>span{display:block;font-size:12px;color:var(--muted);margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:13px;font-weight:600;color:var(--ink);min-height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;transition:background .2s,border-color .2s}
+.chip:hover{background:rgba(255,255,255,.1)}
+.chip[aria-pressed="true"]{background:var(--ink);color:#0b0b0c;border-color:transparent}
+.chip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.say{display:grid;gap:6px}
+.say .chip{text-align:left;font-weight:500;color:rgba(244,244,241,.85)}
+.note{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);line-height:1.5}
+.note kbd{font:inherit;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--ink)}
+@media(max-width:600px){.lab{margin-bottom:260px}}
+</style>
+<main class="lab" aria-label="Laboratório de estados do LZN BOT">
+  <h2><i></i>Laboratório do LZN BOT</h2>
+  <p>Teste cada estado, os avisos e os comandos. Passe o cursor devagar perto do bot para ele perceber; passe rápido para ele desviar. Clique nele para abrir o painel.</p>
+  <div class="grp"><span>Estados</span><div class="chips" id="states"></div></div>
+  <div class="grp"><span>Avisos do Live OS</span><div class="chips" id="notes"></div></div>
+  <div class="grp"><span>Comandos (como se fossem falados)</span><div class="say" id="cmds"></div></div>
+  <div class="note">Prévia com dados de exemplo: no Live OS, buscas e avisos vêm do Cloud e de eventos reais. O microfone fica bloqueado dentro desta prévia; no app, a voz abre com <kbd>⌥ L</kbd> ou pelo painel, e <kbd>Esc</kbd> cancela.</div>
+</main>
+
+<style>
+.dock{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:6px;padding:8px;border-radius:22px;background:rgba(16,16,18,.7);border:1px solid var(--line);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);z-index:10}
+.dock button{width:46px;height:46px;border-radius:14px;border:0;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.dock button:hover{background:rgba(255,255,255,.08)}
+.dock button:focus-visible{outline:2px solid var(--ink)}
+.dock svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.dock .lz{width:62px;font-weight:800;font-size:13px;letter-spacing:.02em;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06)}
+@media(max-width:600px){.dock{left:12px;transform:none}}
+/* bot maior na demo para mostrar os detalhes */
+@media(min-width:900px){:root{--lzn-stage-w:300px;--lzn-stage-h:360px;--lzn-offset:36px}}
+</style>
+<nav class="dock" aria-label="Dock do Live OS (ilustrativo)">
+  <button type="button" aria-label="Início"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></button>
+  <button type="button" aria-label="Voz" id="dockVoice"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg></button>
+  <button type="button" class="lz" id="dockBot" aria-label="Abrir LZN BOT">LZN</button>
+  <button type="button" aria-label="Arquivos"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+  <button type="button" aria-label="Métricas"><svg viewBox="0 0 24 24"><path d="M5 20V10M10 20V4M15 20v-8M20 20v-4"/></svg></button>
+</nav>
+
+<style>/*
+ * LZN BOT — interface
+ * -------------------
+ * Todos os valores visuais saem das variáveis --lzn-*. Na integração, aponte
+ * essas variáveis para os tokens que o Live OS já usa (cores, raio, blur,
+ * tipografia), sem reescrever o CSS. Ver docs/INTEGRACAO_CLAUDE_CODE.md.
+ */
+:root {
+  --lzn-font: inherit;
+  --lzn-ink: #f4f4f1;
+  --lzn-muted: rgba(244, 244, 241, 0.58);
+  --lzn-faint: rgba(244, 244, 241, 0.32);
+  --lzn-glass: rgba(16, 16, 18, 0.66);
+  --lzn-glass-strong: rgba(12, 12, 14, 0.86);
+  --lzn-line: rgba(255, 255, 255, 0.11);
+  --lzn-line-strong: rgba(255, 255, 255, 0.22);
+  --lzn-hover: rgba(255, 255, 255, 0.07);
+  --lzn-glow: rgba(255, 255, 255, 0.55);
+  --lzn-ok: #e9f5ec;
+  --lzn-alert: #ff4d4d;          /* só para o indicador de microfone */
+  --lzn-radius: 20px;
+  --lzn-radius-sm: 12px;
+  --lzn-blur: 22px;
+  --lzn-z: 900;
+  --lzn-ease: cubic-bezier(0.2, 0.9, 0.2, 1);
+  --lzn-stage-w: 210px;
+  --lzn-stage-h: 250px;
+  --lzn-offset: 20px;
+  --lzn-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+.lzn-bot, .lzn-bot * { box-sizing: border-box; }
+.lzn-bot {
+  position: fixed; inset: 0; pointer-events: none; z-index: var(--lzn-z);
+  font-family: var(--lzn-font); color: var(--lzn-ink);
+  -webkit-font-smoothing: antialiased;
+}
+.lzn-bot[hidden] { display: none; }
+
+/* ---------- vidro granulado (linguagem dos cards do Live OS) ---------- */
+.lzn-glass {
+  position: relative; isolation: isolate;
+  background: var(--lzn-glass);
+  border: 1px solid var(--lzn-line);
+  border-radius: var(--lzn-radius);
+  backdrop-filter: blur(var(--lzn-blur)) saturate(120%);
+  -webkit-backdrop-filter: blur(var(--lzn-blur)) saturate(120%);
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.lzn-glass::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: -1;
+  background-image: var(--lzn-grain); opacity: 0.07; mix-blend-mode: overlay; pointer-events: none;
+}
+
+/* ---------- palco do personagem ---------- */
+.lzn-stage {
+  position: fixed; right: var(--lzn-offset); bottom: var(--lzn-offset);
+  width: var(--lzn-stage-w); height: var(--lzn-stage-h);
+  pointer-events: auto; cursor: pointer; border: 0; padding: 0; background: none;
+  border-radius: 40% 40% 24px 24px;
+  transition: transform 0.5s var(--lzn-ease), opacity 0.3s;
+  -webkit-tap-highlight-color: transparent;
+}
+.lzn-stage:focus-visible { outline: 2px solid var(--lzn-ink); outline-offset: 4px; }
+.lzn-stage canvas { width: 100%; height: 100%; display: block; }
+.lzn-stage[data-peek="right"] { transform: translateX(64%) rotate(-8deg); }
+.lzn-stage[data-peek="down"] { transform: translateY(58%); }
+.lzn-stage[data-dodge] { transform: translateX(var(--lzn-dodge, -120px)); }
+.lzn-fallback {
+  position: absolute; inset: 18% 22%; display: grid; place-items: center;
+  border-radius: 50%; background: radial-gradient(circle at 40% 35%, #2b2b2e, #070708 70%);
+  font-weight: 800; letter-spacing: 0.02em; font-size: 22px; box-shadow: 0 0 0 1px var(--lzn-line);
+}
+
+/* status: ponto + contador */
+.lzn-status {
+  position: absolute; top: 14%; right: 14%; display: flex; align-items: center; gap: 6px;
+  pointer-events: none;
+}
+.lzn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lzn-ink); box-shadow: 0 0 10px var(--lzn-glow); opacity: 0.85; }
+.lzn-bot[data-state="sleep"] .lzn-dot { opacity: 0.3; box-shadow: none; }
+.lzn-bot[data-state="thinking"] .lzn-dot,
+.lzn-bot[data-state="searching"] .lzn-dot { animation: lzn-pulse 0.9s infinite; }
+.lzn-count {
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; font-weight: 700;
+  display: grid; place-items: center; background: var(--lzn-ink); color: #0b0b0c;
+}
+.lzn-count:empty { display: none; }
+
+/* ---------- balão de fala ---------- */
+.lzn-bubble {
+  position: fixed; right: calc(var(--lzn-offset) + var(--lzn-stage-w) * 0.62);
+  bottom: calc(var(--lzn-offset) + var(--lzn-stage-h) * 0.72);
+  max-width: min(320px, calc(100vw - 40px)); padding: 13px 16px 13px 14px;
+  display: flex; gap: 12px; align-items: center;
+  pointer-events: auto;
+  opacity: 0; transform: translateY(8px) scale(0.96); transform-origin: 90% 100%;
+  transition: opacity 0.25s, transform 0.35s var(--lzn-ease);
+}
+.lzn-bubble[data-on] { opacity: 1; transform: none; }
+.lzn-bubble::after { /* cauda apontando para o personagem */
+  content: ""; position: absolute; right: 18px; bottom: -7px; width: 14px; height: 14px;
+  background: var(--lzn-glass-strong); border-right: 1px solid var(--lzn-line); border-bottom: 1px solid var(--lzn-line);
+  transform: rotate(45deg); border-bottom-right-radius: 3px;
+}
+.lzn-bubble b { display: block; font-size: 15px; font-weight: 600; line-height: 1.25; }
+.lzn-bubble span { display: block; font-size: 13px; color: var(--lzn-muted); line-height: 1.35; margin-top: 2px; }
+.lzn-bubble .lzn-wave { flex: none; }
+.lzn-wave[hidden], .lzn-bubble span[hidden] { display: none; }
+.lzn-bubble.lzn-glass { background: var(--lzn-glass-strong); }
+
+/* ondas sonoras */
+.lzn-wave { display: flex; gap: 3px; align-items: center; height: 26px; }
+.lzn-wave i { width: 3px; border-radius: 2px; background: var(--lzn-ink); height: calc(6px + var(--l, 0) * 20px); transition: height 0.08s; }
+.lzn-bot[data-state="listening"] .lzn-wave i { animation: lzn-bar 0.9s infinite ease-in-out; animation-delay: calc(var(--i) * -0.12s); }
+
+/* ---------- notificações ---------- */
+.lzn-stack {
+  position: fixed; right: var(--lzn-offset); bottom: calc(var(--lzn-offset) + var(--lzn-stage-h) + 6px);
+  width: min(340px, calc(100vw - 2 * var(--lzn-offset))); display: flex; flex-direction: column-reverse; gap: 10px;
+  pointer-events: none;
+}
+.lzn-note {
+  pointer-events: auto; padding: 14px 14px 14px 14px; display: grid; grid-template-columns: 38px 1fr auto; gap: 4px 12px;
+  animation: lzn-in 0.5s var(--lzn-ease) both; overflow: hidden;
+}
+.lzn-note[data-out] { animation: lzn-out 0.3s ease both; }
+.lzn-note[data-priority="high"] { border-color: var(--lzn-line-strong); }
+.lzn-note::after { /* reflexo de luz na entrada */
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.14) 48%, transparent 62%);
+  transform: translateX(-100%); animation: lzn-sweep 1.1s 0.15s var(--lzn-ease) both;
+}
+.lzn-ico {
+  grid-row: span 2; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center;
+  background: rgba(255, 255, 255, 0.07); border: 1px solid var(--lzn-line);
+}
+.lzn-ico svg { width: 18px; height: 18px; stroke: var(--lzn-ink); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.lzn-note-k { font-size: 12px; color: var(--lzn-muted); letter-spacing: 0.01em; }
+.lzn-note-t { font-size: 15px; font-weight: 600; line-height: 1.3; grid-column: 2; }
+.lzn-note-b { font-size: 13px; color: var(--lzn-muted); line-height: 1.4; grid-column: 2 / -1; }
+.lzn-x {
+  grid-row: 1; grid-column: 3; width: 28px; height: 28px; margin: -4px -4px 0 0; border: 0; border-radius: 8px;
+  background: none; color: var(--lzn-muted); cursor: pointer; font-size: 18px; line-height: 1;
+}
+.lzn-x:hover { background: var(--lzn-hover); color: var(--lzn-ink); }
+.lzn-bar { grid-column: 2 / -1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); margin-top: 6px; overflow: hidden; }
+.lzn-bar i { display: block; height: 100%; width: var(--p, 0%); background: var(--lzn-ink); border-radius: inherit; transition: width 0.8s var(--lzn-ease); }
+.lzn-acts { grid-column: 2 / -1; display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+
+/* botões */
+.lzn-btn {
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--lzn-ink); cursor: pointer;
+  min-height: 34px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--lzn-line-strong);
+  background: rgba(255, 255, 255, 0.06); transition: background 0.2s, border-color 0.2s;
+}
+.lzn-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.lzn-btn[data-primary] { background: var(--lzn-ink); color: #0b0b0c; border-color: transparent; }
+.lzn-btn:focus-visible, .lzn-x:focus-visible, .lzn-item:focus-visible, .lzn-input:focus-visible, .lzn-tab:focus-visible, .lzn-switch input:focus-visible + i { outline: 2px solid var(--lzn-ink); outline-offset: 2px; }
+
+/* ---------- painel principal ---------- */
+.lzn-panel {
+  position: fixed; right: calc(var(--lzn-offset) + var(--lzn-stage-w) * 0.55); bottom: calc(var(--lzn-offset) + 24px);
+  width: min(360px, calc(100vw - 2 * var(--lzn-offset))); max-height: min(560px, calc(100vh - 2 * var(--lzn-offset)));
+  display: flex; flex-direction: column; pointer-events: auto; overflow: hidden;
+  opacity: 0; transform: translateY(12px) scale(0.97); transform-origin: 100% 100%; visibility: hidden;
+  transition: opacity 0.25s, transform 0.4s var(--lzn-ease), visibility 0s 0.4s;
+}
+.lzn-panel[data-on] { opacity: 1; transform: none; visibility: visible; transition-delay: 0s; }
+.lzn-head { padding: 18px 18px 12px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.lzn-brand { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: var(--lzn-muted); }
+.lzn-title { font-size: 22px; font-weight: 600; line-height: 1.15; margin-top: 4px; letter-spacing: -0.01em; }
+.lzn-search { margin: 0 14px 10px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; border-radius: 14px; border: 1px solid var(--lzn-line); background: rgba(255, 255, 255, 0.04); }
+.lzn-search svg { width: 17px; height: 17px; stroke: var(--lzn-muted); fill: none; stroke-width: 1.7; flex: none; }
+.lzn-input { flex: 1; min-width: 0; height: 44px; border: 0; background: none; color: var(--lzn-ink); font: inherit; font-size: 16px; outline: none; }
+.lzn-input::placeholder { color: var(--lzn-faint); }
+.lzn-icon-btn { width: 36px; height: 36px; flex: none; border-radius: 10px; border: 0; background: none; color: var(--lzn-ink); display: grid; place-items: center; cursor: pointer; }
+.lzn-icon-btn:hover { background: var(--lzn-hover); }
+.lzn-icon-btn svg { stroke: var(--lzn-ink); }
+.lzn-icon-btn[data-live] { background: var(--lzn-ink); }
+.lzn-icon-btn[data-live] svg { stroke: #0b0b0c; }
+.lzn-body { overflow-y: auto; padding: 2px 8px 8px; flex: 1; overscroll-behavior: contain; }
+.lzn-item {
+  width: 100%; display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 12px; text-align: left;
+  padding: 9px 10px; border-radius: 12px; border: 0; background: none; color: var(--lzn-ink); font: inherit; cursor: pointer;
+}
+.lzn-item:hover { background: var(--lzn-hover); }
+.lzn-item .lzn-ico { grid-row: auto; }
+.lzn-item b { display: block; font-size: 14px; font-weight: 600; line-height: 1.3; }
+.lzn-item small { display: block; font-size: 12px; color: var(--lzn-muted); margin-top: 1px; }
+.lzn-item kbd { font: inherit; font-size: 11px; color: var(--lzn-faint); border: 1px solid var(--lzn-line); border-radius: 6px; padding: 2px 6px; }
+.lzn-sec { font-size: 12px; color: var(--lzn-muted); padding: 12px 10px 6px; }
+.lzn-empty { padding: 22px 12px; text-align: center; color: var(--lzn-muted); font-size: 14px; line-height: 1.5; }
+.lzn-tabs { display: flex; gap: 4px; padding: 8px; border-top: 1px solid var(--lzn-line); }
+.lzn-tab { flex: 1; min-height: 38px; border: 0; border-radius: 10px; background: none; color: var(--lzn-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.lzn-tab:hover { color: var(--lzn-ink); background: var(--lzn-hover); }
+.lzn-tab[aria-selected="true"] { color: var(--lzn-ink); background: rgba(255, 255, 255, 0.09); }
+
+/* ajustes */
+.lzn-switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 10px; border-radius: 12px; cursor: pointer; }
+.lzn-switch:hover { background: var(--lzn-hover); }
+.lzn-switch b { font-size: 14px; font-weight: 600; display: block; }
+.lzn-switch small { font-size: 12px; color: var(--lzn-muted); display: block; margin-top: 2px; line-height: 1.35; }
+.lzn-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.lzn-switch i { flex: none; width: 42px; height: 24px; border-radius: 12px; background: rgba(255, 255, 255, 0.14); position: relative; transition: background 0.2s; }
+.lzn-switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--lzn-ink); transition: transform 0.25s var(--lzn-ease); }
+.lzn-switch input:checked + i { background: rgba(255, 255, 255, 0.85); }
+.lzn-switch input:checked + i::after { transform: translateX(18px); background: #0b0b0c; }
+
+/* ---------- indicador de microfone (sempre visível quando ativo) ---------- */
+.lzn-mic {
+  position: fixed; top: 16px; left: 50%; transform: translate(-50%, -140%);
+  display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; font-size: 13px; font-weight: 600;
+  pointer-events: auto; transition: transform 0.4s var(--lzn-ease); border-radius: 999px;
+}
+.lzn-mic[data-on] { transform: translate(-50%, 0); }
+.lzn-mic::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--lzn-alert); box-shadow: 0 0 10px var(--lzn-alert); animation: lzn-pulse 1.2s infinite; }
+.lzn-mic .lzn-btn { min-height: 30px; padding: 0 12px; border-radius: 999px; }
+
+/* ---------- animações ---------- */
+@keyframes lzn-in { from { opacity: 0; transform: translateY(14px) scale(0.96); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes lzn-out { to { opacity: 0; transform: translateX(24px) scale(0.97); } }
+@keyframes lzn-sweep { to { transform: translateX(100%); } }
+@keyframes lzn-pulse { 50% { opacity: 0.35; } }
+@keyframes lzn-bar { 0%, 100% { height: 6px; } 50% { height: 24px; } }
+
+@media (max-width: 600px) {
+  :root { --lzn-stage-w: 150px; --lzn-stage-h: 180px; --lzn-offset: 12px; }
+  .lzn-panel { right: var(--lzn-offset); bottom: calc(var(--lzn-offset) + var(--lzn-stage-h) * 0.7); }
+  .lzn-bubble { right: calc(var(--lzn-offset) + 40px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lzn-bot *, .lzn-bot *::before, .lzn-bot *::after { animation: none !important; transition: none !important; }
+}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+// ===== src/lzn-bot-core.js =====
+/*
+ * LZN BOT — núcleo 3D (personagem + máquina de estados)
+ * ----------------------------------------------------
+ * Personagem procedural em Three.js: cabeça cromada com visor e olhos de luz,
+ * boné LZN, fones, moletom técnico, tênis chunky e anéis de energia.
+ *
+ * Não depende de nenhum arquivo externo. Quando existir um modelo 3D
+ * profissional (.glb com rig), passe `modelUrl`: o núcleo carrega o modelo,
+ * usa as animações dele por nome de estado e mantém a mesma API.
+ *
+ * API
+ *   const core = createBotCore(canvas, { modelUrl?, reducedMotion? })
+ *   core.setState('idle'|'hover'|'listening'|'thinking'|'searching'|'success'|'sleep'|'deliver')
+ *   core.setLook(x, y)        // -1..1, para onde o bot olha (cursor)
+ *   core.startle()            // susto rápido (cursor chegou rápido)
+ *   core.setAudioLevel(v)     // 0..1, nível da voz enquanto escuta
+ *   core.setHolo({ title, query, progress })
+ *   core.setActive(bool)      // pausa o render (economia de energia)
+ *   core.setReducedMotion(bool)
+ *   core.dispose()
+ */
+
+
+
+const BOT_STATES = ['idle', 'hover', 'listening', 'thinking', 'searching', 'success', 'sleep', 'deliver'];
+
+/* Quadros por segundo por estado: parado gasta pouco, ação fica fluida. */
+const FPS = { idle: 30, hover: 60, listening: 60, thinking: 60, searching: 60, success: 60, sleep: 12, deliver: 60 };
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const damp = (cur, tgt, speed, dt) => cur + (tgt - cur) * (1 - Math.exp(-speed * dt));
+
+/* ---------- texturas desenhadas em canvas ---------- */
+function canvasTex(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return { c, ctx: c.getContext('2d'), tex };
+}
+
+function wordmark(text, w = 512, h = 256, size = 150) {
+  const t = canvasTex(w, h);
+  const { ctx } = t;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#f5f5f2';
+  ctx.font = `800 ${size}px "Inter", "Helvetica Neue", Arial, sans-serif`;
+  if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(size * 0.02)}px`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, w / 2, h / 2 + size * 0.04);
+  t.tex.needsUpdate = true;
+  return t.tex;
+}
+
+/* Grão fino para o tecido (identidade granulada do Live OS). */
+function grainTex() {
+  const t = canvasTex(128, 128);
+  const img = t.ctx.createImageData(128, 128);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = 110 + Math.random() * 90;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = 255;
+  }
+  t.ctx.putImageData(img, 0, 0);
+  t.tex.colorSpace = THREE.NoColorSpace;
+  t.tex.wrapS = t.tex.wrapT = THREE.RepeatWrapping;
+  t.tex.repeat.set(3, 3);
+  t.tex.needsUpdate = true;
+  return t.tex;
+}
+
+function radialTex(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)', size = 128) {
+  const t = canvasTex(size, size);
+  const g = t.ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  g.addColorStop(0, inner);
+  g.addColorStop(1, outer);
+  t.ctx.fillStyle = g;
+  t.ctx.fillRect(0, 0, size, size);
+  t.tex.needsUpdate = true;
+  return t.tex;
+}
+
+/* ---------- olhos: desenhados por expressão ---------- */
+function createEyes() {
+  const W = 528, H = 320;
+  const t = canvasTex(W, H);
+  const { ctx } = t;
+  let lastKey = '';
+
+  function pill(cx, cy, w, h, ang, r) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(ang);
+    const rr = Math.min(r, h / 2, w / 2);
+    ctx.beginPath();
+    ctx.roundRect(-w / 2, -h / 2, w, h, rr);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function draw(p) {
+    // p: { expr, blink(0..1 aberto), lookX, lookY, bright, scan }
+    const key = `${p.expr}|${p.blink.toFixed(2)}|${p.lookX.toFixed(2)}|${p.lookY.toFixed(2)}|${p.bright.toFixed(2)}|${p.expr === 'scan' ? p.scan.toFixed(2) : ''}`;
+    if (key === lastKey) return;
+    lastKey = key;
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalAlpha = clamp(p.bright, 0, 1);
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#ffffff';
+    ctx.shadowColor = 'rgba(255,255,255,0.95)';
+    ctx.shadowBlur = 34;
+    ctx.lineCap = 'round';
+
+    const ox = p.lookX * 46, oy = -p.lookY * 26;
+    const L = { x: W * 0.32 + ox, y: H * 0.52 + oy };
+    const R = { x: W * 0.68 + ox, y: H * 0.52 + oy };
+    const open = clamp(p.blink, 0.06, 1);
+
+    switch (p.expr) {
+      case 'happy':
+        ctx.lineWidth = 24;
+        for (const e of [L, R]) { ctx.beginPath(); ctx.arc(e.x, e.y + 24, 46, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke(); }
+        break;
+      case 'closed':
+        ctx.lineWidth = 16;
+        for (const e of [L, R]) { ctx.beginPath(); ctx.arc(e.x, e.y - 18, 44, Math.PI * 0.18, Math.PI * 0.82); ctx.stroke(); }
+        break;
+      case 'wide':
+        pill(L.x, L.y, 96, 104 * open, 0, 40);
+        pill(R.x, R.y, 96, 104 * open, 0, 40);
+        break;
+      case 'surprised':
+        for (const e of [L, R]) { ctx.beginPath(); ctx.ellipse(e.x, e.y, 50, 54 * open, 0, 0, Math.PI * 2); ctx.fill(); }
+        break;
+      case 'focus':
+        pill(L.x, L.y + 8, 118, 40 * open, 0.12, 20);
+        pill(R.x, R.y - 4, 112, 72 * open, -0.2, 26);
+        break;
+      case 'scan': {
+        pill(L.x, L.y, 120, 52 * open, 0.1, 22);
+        pill(R.x, R.y, 120, 52 * open, -0.1, 22);
+        // linha de varredura atravessando o visor
+        const sx = W * 0.12 + p.scan * W * 0.76;
+        ctx.globalAlpha = clamp(p.bright, 0, 1) * 0.55;
+        ctx.fillRect(sx - 3, H * 0.22, 6, H * 0.6);
+        break;
+      }
+      default: // 'normal' — olhar confiante, cantos internos mais baixos
+        pill(L.x, L.y, 122, 66 * open, 0.2, 26);
+        pill(R.x, R.y, 122, 66 * open, -0.2, 26);
+    }
+    ctx.globalAlpha = 1;
+    t.tex.needsUpdate = true;
+  }
+  return { tex: t.tex, draw };
+}
+
+/* ---------- holograma da busca ---------- */
+function createHolo() {
+  const W = 512, H = 300;
+  const t = canvasTex(W, H);
+  const { ctx } = t;
+  let data = { title: 'BUSCANDO', query: '', progress: 0 };
+  let lastKey = '';
+  function draw(time) {
+    const scan = (time * 0.6) % 1;
+    const key = `${data.title}|${data.query}|${data.progress.toFixed(2)}|${scan.toFixed(2)}`;
+    if (key === lastKey) return;
+    lastKey = key;
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(8, 8, W - 16, H - 16, 26); ctx.fill(); ctx.stroke();
+    // linhas de interface
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    for (let i = 0; i < 4; i++) ctx.fillRect(40, 150 + i * 22, (W - 80) * (0.4 + ((i * 37) % 50) / 100), 8);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 30px "Inter", Arial, sans-serif';
+    ctx.fillText(data.title, 40, 62);
+    ctx.font = '500 26px "Inter", Arial, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    const q = data.query.length > 26 ? data.query.slice(0, 25) + '…' : data.query;
+    ctx.fillText(q ? `“${q}”` : '', 40, 108);
+    // barra de progresso
+    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+    ctx.beginPath(); ctx.roundRect(40, H - 58, W - 80, 12, 6); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.roundRect(40, H - 58, (W - 80) * clamp(data.progress, 0.02, 1), 12, 6); ctx.fill();
+    // varredura
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.fillRect(8, 8 + scan * (H - 40), W - 16, 24);
+    t.tex.needsUpdate = true;
+  }
+  return { tex: t.tex, draw, set: (d) => { data = { ...data, ...d }; lastKey = ''; } };
+}
+
+/* ---------- construção do personagem ---------- */
+function buildCharacter(maxAniso) {
+  const grain = grainTex();
+  const M = {
+    shell: new THREE.MeshPhysicalMaterial({ color: 0x0c0c0d, metalness: 0.5, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.06 }),
+    chrome: new THREE.MeshStandardMaterial({ color: 0xe4e4e2, metalness: 1, roughness: 0.1 }),
+    gunmetal: new THREE.MeshStandardMaterial({ color: 0x3b3b3e, metalness: 1, roughness: 0.24 }),
+    fabric: new THREE.MeshStandardMaterial({ color: 0x18181a, metalness: 0, roughness: 0.9, bumpMap: grain, bumpScale: 0.6 }),
+    fabricLight: new THREE.MeshStandardMaterial({ color: 0x2a2a2d, metalness: 0, roughness: 0.85, bumpMap: grain, bumpScale: 0.6 }),
+    cap: new THREE.MeshStandardMaterial({ color: 0x0f0f10, metalness: 0.05, roughness: 0.55, bumpMap: grain, bumpScale: 0.3 }),
+    visor: new THREE.MeshPhysicalMaterial({ color: 0x020203, metalness: 0.25, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02 }),
+    sole: new THREE.MeshStandardMaterial({ color: 0xf1f1ee, metalness: 0, roughness: 0.45 }),
+    glow: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+  };
+  grain.anisotropy = maxAniso;
+
+  const root = new THREE.Group();          // posição/pulo/giro
+  const hips = new THREE.Group();          // quadril (sentar, agachar)
+  hips.position.y = 0.55;
+  root.add(hips);
+
+  /* pernas */
+  const legs = {};
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+    const hip = new THREE.Group(); hip.position.set(0.15 * s, 0, 0);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.14, 6, 14), M.fabric);
+    thigh.position.y = -0.12;
+    const knee = new THREE.Group(); knee.position.y = -0.24;
+    const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), M.gunmetal);
+    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.12, 6, 14), M.fabricLight);
+    shin.position.y = -0.11;
+    const foot = new THREE.Group(); foot.position.set(0, -0.24, 0.05);
+    const sole = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.08, 0.36, 3, 0.035), M.sole);
+    sole.position.y = -0.02;
+    const upper = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.11, 0.28, 3, 0.05), M.shell);
+    upper.position.set(0, 0.06, -0.02);
+    const lace = new THREE.Mesh(new RoundedBoxGeometry(0.12, 0.02, 0.12, 2, 0.008), M.chrome);
+    lace.position.set(0, 0.115, 0.03);
+    foot.add(sole, upper, lace);
+    knee.add(kneeCap, shin, foot);
+    hip.add(thigh, knee);
+    hips.add(hip);
+    legs[side] = { hip, knee };
+  }
+
+  /* tronco (moletom técnico) */
+  const torso = new THREE.Group(); torso.position.y = 0.06;
+  hips.add(torso);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.2, 8, 24), M.fabric);
+  body.scale.set(1, 1, 0.82);
+  body.position.y = 0.26;
+  const pocket = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.1, 0.06, 2, 0.03), M.fabricLight);
+  pocket.position.set(0, 0.12, 0.23);
+  const chest = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.13), new THREE.MeshBasicMaterial({ map: wordmark('LZN'), transparent: true, depthWrite: false, toneMapped: false }));
+  chest.position.set(0, 0.36, 0.255);
+  const hood = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.065, 12, 28), M.fabricLight);
+  hood.position.set(0, 0.52, -0.05); hood.rotation.x = Math.PI / 2.3;
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 10, 28), M.chrome);
+  collar.position.y = 0.56; collar.rotation.x = Math.PI / 2;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.12, 18), M.gunmetal);
+  neck.position.y = 0.6;
+  torso.add(body, pocket, chest, hood, collar, neck);
+
+  /* braços */
+  const arms = {};
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? -1 : 1;
+    const shoulder = new THREE.Group(); shoulder.position.set(0.36 * s, 0.44, 0);
+    const pad = new THREE.Mesh(new THREE.SphereGeometry(0.1, 18, 14), M.shell);
+    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.14, 6, 12), M.fabric);
+    upperArm.position.y = -0.13;
+    const elbow = new THREE.Group(); elbow.position.y = -0.27;
+    const joint = new THREE.Mesh(new THREE.SphereGeometry(0.062, 14, 10), M.chrome);
+    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.12, 6, 12), M.fabricLight);
+    fore.position.y = -0.11;
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.018, 8, 20), M.chrome);
+    cuff.position.y = -0.2; cuff.rotation.x = Math.PI / 2;
+    const hand = new THREE.Group(); hand.position.y = -0.27;
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 12), M.shell);
+    palm.scale.set(1, 1.05, 0.8);
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.05, 4, 8), M.shell);
+    thumb.position.set(-0.07 * s, 0.01, 0.04); thumb.rotation.z = 0.8 * s;
+    hand.add(palm, thumb);
+    elbow.add(joint, fore, cuff, hand);
+    shoulder.add(pad, upperArm, elbow);
+    torso.add(shoulder);
+    arms[side] = { shoulder, elbow, hand };
+  }
+
+  /* cabeça */
+  const head = new THREE.Group(); head.position.y = 1.08;
+  torso.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.6, 48, 36), M.shell);
+  skull.scale.set(1, 0.9, 0.94);
+  skull.position.y = 0.0;
+
+  // visor (vidro escuro) e tela dos olhos, como segmentos de esfera na frente
+  const visorGeo = new THREE.SphereGeometry(0.605, 48, 24, Math.PI / 2 - 0.85, 1.7, Math.PI / 2 - 0.5, 1.0);
+  const visor = new THREE.Mesh(visorGeo, M.visor);
+  visor.scale.set(1, 0.9, 0.95);
+  const eyes = createEyes();
+  const faceGeo = new THREE.SphereGeometry(0.612, 48, 24, Math.PI / 2 - 0.75, 1.5, Math.PI / 2 - 0.45, 0.9);
+  const face = new THREE.Mesh(faceGeo, new THREE.MeshBasicMaterial({ map: eyes.tex, transparent: true, depthWrite: false, toneMapped: false }));
+  face.scale.set(1, 0.9, 0.95);
+  const eyeGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex('rgba(255,255,255,0.55)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 }));
+  eyeGlow.scale.set(1.1, 0.55, 1);
+  eyeGlow.position.set(0, 0.0, 0.62);
+
+  // boné LZN
+  const cap = new THREE.Group();
+  cap.position.set(0, 0.08, -0.02);
+  cap.rotation.set(-0.14, 0, 0.05);
+  const crown = new THREE.Mesh(new THREE.SphereGeometry(0.64, 40, 20, 0, Math.PI * 2, 0, Math.PI * 0.46), M.cap);
+  crown.scale.set(1, 0.86, 1);
+  const panelGeo = new THREE.SphereGeometry(0.645, 32, 12, Math.PI / 2 - 0.55, 1.1, 0.42, 0.5);
+  const panel = new THREE.Mesh(panelGeo, new THREE.MeshBasicMaterial({ map: wordmark('LZN', 512, 256, 170), transparent: true, depthWrite: false, toneMapped: false }));
+  panel.scale.set(1, 0.86, 1);
+  const button = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 10), M.chrome);
+  button.position.y = 0.55;
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.035, 48, 1, false, -Math.PI / 2, Math.PI), M.cap);
+  brim.scale.set(1.02, 1, 1.15);
+  brim.position.set(0, 0.07, 0.12);
+  brim.rotation.set(0.2, 0.32, 0);
+  const brimEdge = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.012, 6, 48, Math.PI), M.gunmetal);
+  brimEdge.scale.set(1.02, 1.15, 1);
+  brimEdge.rotation.set(Math.PI / 2 + 0.2, 0, -0.32);
+  brimEdge.position.copy(brim.position);
+  cap.add(crown, panel, button, brim, brimEdge);
+
+  // fones
+  const phones = new THREE.Group();
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.04, 12, 48, Math.PI), M.gunmetal);
+  band.position.y = 0.02;
+  phones.add(band);
+  const phoneRings = [];
+  for (const s of [-1, 1]) {
+    const cup = new THREE.Group(); cup.position.set(0.66 * s, 0.02, 0); cup.rotation.z = (Math.PI / 2) * s;
+    const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.16, 32), M.shell);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.028, 12, 36), M.chrome);
+    ring.rotation.x = Math.PI / 2; ring.position.y = -0.08; // face externa = -y local nos dois lados
+    const lightRing = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.014, 8, 36), M.glow.clone());
+    lightRing.rotation.x = Math.PI / 2; lightRing.position.y = -0.092;
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.02, 24), M.chrome);
+    plate.position.y = -0.088;
+    cup.add(shell, ring, lightRing, plate);
+    phones.add(cup);
+    phoneRings.push(lightRing);
+  }
+  head.add(skull, visor, face, eyeGlow, cap, phones);
+
+  /* anéis de energia + partículas + holograma + sombra */
+  const fx = new THREE.Group(); fx.position.y = 1.05;
+  const rings = [];
+  for (let i = 0; i < 2; i++) {
+    const g = new THREE.Group();
+    const core = new THREE.Mesh(new THREE.TorusGeometry(0.95 + i * 0.18, 0.008, 6, 120), M.glow.clone());
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.95 + i * 0.18, 0.03, 6, 120), M.glow.clone());
+    g.add(core, halo);
+    g.rotation.set(Math.PI / 2 + (i ? -0.5 : 0.35), 0, i ? 0.4 : -0.25);
+    fx.add(g);
+    rings.push({ g, core, halo });
+  }
+  const N = 140;
+  const pos = new Float32Array(N * 3);
+  const seeds = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    seeds[i * 3] = Math.random() * Math.PI * 2;
+    seeds[i * 3 + 1] = 0.6 + Math.random() * 0.9;
+    seeds[i * 3 + 2] = Math.random() * 2 - 1;
+  }
+  const pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 0.035, map: radialTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffffff }));
+  fx.add(particles);
+
+  const holo = createHolo();
+  const holoMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.56), new THREE.MeshBasicMaterial({ map: holo.tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }));
+  holoMesh.position.set(0.72, 1.2, 0.55);
+  holoMesh.rotation.y = -0.45;
+
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.9), new THREE.MeshBasicMaterial({ map: radialTex('rgba(0,0,0,0.75)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.005;
+
+  root.add(fx, holoMesh);
+
+  return {
+    root, shadow, hips, torso, head, cap, legs, arms, eyes, eyeGlow, phoneRings, rings, particles, seeds, holo, holoMesh,
+    materials: M,
+  };
+}
+
+/* ---------- poses por estado ---------- */
+function targetPose(state, t, ctx) {
+  const { look, idleAct, reduced, audio, actT } = ctx;
+  const amp = reduced ? 0.35 : 1;
+  const p = {
+    rootY: 0, rootRotY: 0, rootX: 0, hipsY: 0.55, torsoX: 0, torsoZ: 0, breath: 0.012 * Math.sin(t * 1.7) * amp,
+    headX: -look.y * 0.22, headY: look.x * 0.5, headZ: 0,
+    shLx: 0.05, shLz: -0.12, elLx: -0.15, elLz: 0, shRx: 0.05, shRz: 0.12, elRx: -0.15, elRz: 0,
+    hipLx: 0, hipRx: 0, kneeLx: 0, kneeRx: 0,
+    expr: 'normal', bright: 1, lookX: look.x, lookY: look.y,
+    rings: 0, ringSpeed: 0.4, particles: 0, holo: 0, phone: 0.15, speed: 7,
+  };
+  const sway = Math.sin(t * 0.9) * 0.04 * amp;
+  p.shLz += sway; p.shRz += sway;
+
+  switch (state) {
+    case 'idle': {
+      p.headZ = Math.sin(t * 0.6) * 0.04 * amp;
+      p.rootX = Math.sin(t * 0.5) * 0.015 * amp;
+      if (idleAct === 'tilt') { p.headZ = 0.24; p.headX -= 0.08; }
+      if (idleAct === 'glance') { p.headY = Math.sin(actT * 3) * 0.7; p.lookX = Math.sin(actT * 3); }
+      if (idleAct === 'stretch') { p.shLz = -2.6; p.shRz = 2.6; p.elLx = -0.3; p.elRx = -0.3; p.torsoX = -0.08; p.expr = 'closed'; }
+      if (idleAct === 'hop') { p.rootY = Math.max(0, Math.sin(actT * 9)) * 0.12 * amp; }
+      if (idleAct === 'phones') { p.shRz = 2.2; p.shRx = 0; p.elRx = 0; p.elRz = 0.9; p.headZ = 0.12; p.phone = 0.6; }
+      break;
+    }
+    case 'hover': { // percebeu o cursor: curioso, inclina na direção dele
+      p.expr = 'wide';
+      p.torsoZ = -look.x * 0.12;
+      p.torsoX = 0.05;
+      p.headY = look.x * 0.7; p.headX = -look.y * 0.3;
+      p.headZ = -look.x * 0.12;
+      p.speed = 12;
+      break;
+    }
+    case 'listening': {
+      p.expr = 'wide'; p.bright = 1.1;
+      p.headZ = 0.14; p.headY = 0.1; p.headX = 0.04;
+      p.shRz = 2.2; p.shRx = 0; p.elRx = 0; p.elRz = 0.9; // mão no fone
+      p.phone = 0.45 + clamp(audio, 0, 1) * 0.55 + Math.sin(t * 6) * 0.08;
+      p.rings = 0.25; p.ringSpeed = 0.8;
+      break;
+    }
+    case 'thinking': {
+      p.expr = 'focus';
+      p.headZ = Math.sin(t * 2.2) * 0.1 * amp; p.headX = -0.12; p.headY = 0.25;
+      p.shLx = -1.2; p.shLz = 0.15; p.elLx = -2.2; // mão no queixo
+      p.shRz = 0.35 + Math.sin(t * 4) * 0.12 * amp;
+      p.rings = 0.9; p.ringSpeed = 2.2; p.particles = 0.9; p.phone = 0.5;
+      p.rootY = (0.03 + Math.sin(t * 3) * 0.02) * amp;
+      break;
+    }
+    case 'searching': {
+      p.expr = 'scan';
+      p.headY = 0.55; p.headX = 0.05; p.lookX = 0.8; p.lookY = 0.1;
+      p.shRx = -1.3; p.shRz = 0.5; p.elRx = -0.5 + Math.sin(t * 5) * 0.15 * amp; // mexendo no holograma
+      p.shLx = -0.6; p.elLx = -1.2;
+      p.holo = 1; p.rings = 0.45; p.ringSpeed = 1.4; p.particles = 0.35;
+      break;
+    }
+    case 'success': {
+      const k = Math.min(actT, 1.4);
+      p.expr = 'happy'; p.bright = 1.15;
+      p.rootY = Math.max(0, Math.sin(k * Math.PI / 0.7)) * 0.38 * amp * (k < 1.4 ? 1 : 0);
+      p.rootRotY = reduced ? 0 : (k < 0.7 ? (k / 0.7) * Math.PI * 2 : Math.PI * 2);
+      p.shLz = -2.5; p.shRz = 2.5; p.elLx = -0.2; p.elRx = -0.2;
+      p.headX = -0.15;
+      p.hipLx = -0.25; p.kneeLx = 0.5;
+      p.rings = 1; p.ringSpeed = 3; p.particles = 1; p.speed = 14;
+      break;
+    }
+    case 'deliver': { // aparece para entregar notificação: aceno
+      p.expr = 'normal';
+      p.shRz = 2.5; p.shRx = -0.2;
+      p.headZ = -0.1; p.headY = -0.35; p.lookX = -0.7;
+      p.rootY = Math.max(0, Math.sin(actT * 8)) * 0.05 * amp * (actT < 0.8 ? 1 : 0);
+      // aceno com o antebraço, de um lado para o outro
+      p.elRx = 0; p.elRz = Math.sin(t * 10) * 0.45 * amp;
+      p.rings = 0.2; p.speed = 10;
+      break;
+    }
+    case 'sleep': {
+      p.expr = 'closed'; p.bright = 0.55;
+      p.hipsY = 0.2; p.hipLx = -1.45; p.hipRx = -1.45; p.kneeLx = 0.1; p.kneeRx = 0.1;
+      p.torsoX = 0.22 + Math.sin(t * 0.8) * 0.015;
+      p.headX = 0.42; p.headY = 0.1; p.headZ = 0.14;
+      p.shLx = -0.5; p.shRx = -0.5; p.elLx = -0.6; p.elRx = -0.6; p.shLz = -0.25; p.shRz = 0.25;
+      p.breath = 0.02 * Math.sin(t * 0.8);
+      p.lookX = 0; p.lookY = 0; p.phone = 0.05; p.speed = 3;
+      break;
+    }
+  }
+  return p;
+}
+
+/* ---------- criação ---------- */
+function createBotCore(canvas, options = {}) {
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.setClearColor(0x000000, 0);
+
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new RoomEnvironment();
+  scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+  envScene.traverse((o) => { o.geometry?.dispose?.(); });
+
+  const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
+  camera.position.set(0, 1.3, 6.4);
+  camera.lookAt(0, 1.12, 0);
+
+  // luz: chave suave, contraluz forte (borda cromada) e preenchimento baixo
+  const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(-2.5, 4, 3);
+  const rim = new THREE.DirectionalLight(0xffffff, 3.2); rim.position.set(2.5, 2.5, -3);
+  const rim2 = new THREE.DirectionalLight(0xffffff, 1.4); rim2.position.set(-3, 1.5, -2);
+  const fill = new THREE.HemisphereLight(0xffffff, 0x101012, 0.35);
+  scene.add(key, rim, rim2, fill);
+
+  const C = buildCharacter(renderer.capabilities.getMaxAnisotropy());
+  scene.add(C.root, C.shadow);
+
+  /* modelo profissional opcional (.glb) */
+  let gltf = null, mixer = null, actions = {}, currentAction = null;
+  if (options.modelUrl) {
+    import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
+      new GLTFLoader().load(options.modelUrl, (g) => {
+        gltf = g.scene;
+        C.root.visible = false;
+        scene.add(gltf);
+        mixer = new THREE.AnimationMixer(gltf);
+        for (const clip of g.animations) actions[clip.name.toLowerCase()] = mixer.clipAction(clip);
+        playClip(state);
+      }, undefined, (err) => console.warn('[LZN BOT] modelo .glb não carregou, usando o personagem procedural.', err));
+    });
+  }
+  function playClip(name) {
+    if (!mixer) return;
+    const next = actions[name] || actions.idle;
+    if (!next || next === currentAction) return;
+    next.reset().fadeIn(0.25).play();
+    currentAction?.fadeOut(0.25);
+    currentAction = next;
+  }
+
+  /* estado */
+  let state = 'idle';
+  let stateStart = performance.now() / 1000;
+  let reduced = !!options.reducedMotion;
+  let active = true;
+  const look = { x: 0, y: 0 }, lookTgt = { x: 0, y: 0 };
+  let audio = 0;
+  let idleAct = null, idleActStart = 0, nextIdleAct = 3 + Math.random() * 4;
+  let blinkAt = 2 + Math.random() * 3, blink = 1;
+  let startleUntil = 0;
+  const cur = targetPose('idle', 0, { look, idleAct: null, reduced, audio, actT: 0 });
+
+  function setState(next) {
+    if (!BOT_STATES.includes(next) || next === state) return;
+    // depois do giro de comemoração, volta pelo caminho curto
+    const TAU = Math.PI * 2;
+    cur.rootRotY = ((cur.rootRotY % TAU) + TAU) % TAU;
+    if (cur.rootRotY > Math.PI) cur.rootRotY -= TAU;
+    state = next;
+    stateStart = performance.now() / 1000;
+    idleAct = null;
+    playClip(next);
+    kick();
+  }
+
+  /* loop com cadência por estado e pausa automática */
+  let raf = 0, last = 0, acc = 0, elapsed = 0;
+  function frame(nowMs) {
+    raf = 0;
+    if (!active) return;
+    raf = requestAnimationFrame(frame);
+    const now = nowMs / 1000;
+    const dt = Math.min(0.1, last ? now - last : 0.016);
+    last = now;
+    acc += dt;
+    const minStep = 1 / (FPS[state] || 30);
+    if (acc < minStep * 0.92) return;
+    const step = Math.min(acc, 0.1);
+    acc = 0;
+    elapsed += step;
+    update(step, now);
+    renderer.render(scene, camera);
+  }
+  function kick() { if (active && !raf) { last = 0; raf = requestAnimationFrame(frame); } }
+
+  function update(dt, now) {
+    const t = elapsed;
+    const actT = now - stateStart;
+
+    look.x = damp(look.x, lookTgt.x, 6, dt);
+    look.y = damp(look.y, lookTgt.y, 6, dt);
+
+    // micro-ações aleatórias no idle
+    if (state === 'idle') {
+      if (!idleAct && actT > nextIdleAct) {
+        const pool = reduced ? ['tilt', 'glance'] : ['tilt', 'glance', 'stretch', 'hop', 'phones'];
+        idleAct = pool[Math.floor(Math.random() * pool.length)];
+        idleActStart = now;
+      }
+      if (idleAct && now - idleActStart > 1.6) {
+        idleAct = null;
+        stateStart = now; nextIdleAct = 4 + Math.random() * 6;
+      }
+    }
+
+    // piscar
+    if (state !== 'sleep' && t > blinkAt) {
+      const k = (t - blinkAt) / 0.14;
+      blink = k < 1 ? Math.abs(1 - 2 * k) : 1;
+      if (k >= 1) blinkAt = t + 2.2 + Math.random() * 4;
+    } else blink = 1;
+
+    const ctx = { look, idleAct, reduced, audio, actT: state === 'idle' && idleAct ? now - idleActStart : actT };
+    const tp = targetPose(state, t, ctx);
+    if (now < startleUntil) { tp.torsoX = -0.18; tp.headX = -0.2; tp.expr = 'surprised'; tp.rootY = 0.06; tp.speed = 18; }
+
+    for (const k in tp) if (typeof tp[k] === 'number' && k !== 'speed') cur[k] = damp(cur[k] ?? tp[k], tp[k], tp.speed, dt);
+
+    if (mixer) { mixer.update(dt); return; }
+
+    // aplica pose
+    C.root.position.set(cur.rootX, cur.rootY, 0);
+    C.root.rotation.y = cur.rootRotY;
+    C.hips.position.y = cur.hipsY;
+    C.torso.rotation.set(cur.torsoX, 0, cur.torsoZ);
+    C.torso.scale.set(1 - cur.breath * 0.5, 1 + cur.breath, 1 - cur.breath * 0.5);
+    C.head.rotation.set(cur.headX, cur.headY, cur.headZ);
+    C.arms.L.shoulder.rotation.set(cur.shLx, 0, cur.shLz);
+    C.arms.R.shoulder.rotation.set(cur.shRx, 0, cur.shRz);
+    C.arms.L.elbow.rotation.set(cur.elLx, 0, cur.elLz);
+    C.arms.R.elbow.rotation.set(cur.elRx, 0, cur.elRz);
+    C.legs.L.hip.rotation.x = cur.hipLx; C.legs.R.hip.rotation.x = cur.hipRx;
+    C.legs.L.knee.rotation.x = cur.kneeLx; C.legs.R.knee.rotation.x = cur.kneeRx;
+
+    // olhos
+    C.eyes.draw({ expr: tp.expr, blink, lookX: clamp(cur.lookX, -1, 1), lookY: clamp(cur.lookY, -1, 1), bright: Math.min(cur.bright, 1), scan: (t * 0.8) % 1 });
+    C.eyeGlow.material.opacity = 0.32 * cur.bright;
+
+    // fones reagem à voz
+    for (const r of C.phoneRings) r.material.opacity = clamp(cur.phone, 0, 1);
+
+    // anéis
+    C.rings.forEach((r, i) => {
+      r.g.rotation.z += dt * cur.ringSpeed * (i ? -1 : 1);
+      r.core.material.opacity = cur.rings * 0.95;
+      r.halo.material.opacity = cur.rings * 0.18;
+      r.g.visible = cur.rings > 0.01;
+    });
+
+    // partículas orbitando
+    const pa = C.particles.geometry.attributes.position;
+    C.particles.visible = cur.particles > 0.01;
+    if (C.particles.visible) {
+      for (let i = 0; i < pa.count; i++) {
+        const a = C.seeds[i * 3] + t * (0.6 + C.seeds[i * 3 + 1] * 0.5);
+        const r = C.seeds[i * 3 + 1];
+        pa.setXYZ(i, Math.cos(a) * r, C.seeds[i * 3 + 2] * 0.7 + Math.sin(t * 2 + i) * 0.05, Math.sin(a) * r * 0.6);
+      }
+      pa.needsUpdate = true;
+      C.particles.material.opacity = cur.particles * 0.9;
+    }
+
+    // holograma
+    C.holoMesh.visible = cur.holo > 0.01;
+    C.holoMesh.material.opacity = cur.holo * 0.95;
+    if (C.holoMesh.visible) C.holo.draw(t);
+
+    // sombra acompanha o pulo
+    const sh = 1 - clamp(cur.rootY, 0, 0.5);
+    C.shadow.scale.set(sh, sh, 1);
+    C.shadow.material.opacity = 0.9 * sh;
+  }
+
+  /* tamanho */
+  function resize() {
+    const w = canvas.clientWidth || 240, h = canvas.clientHeight || 280;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+  }
+  const ro = new ResizeObserver(resize);
+  ro.observe(canvas);
+  resize();
+
+  const onVis = () => setActive(!document.hidden);
+  document.addEventListener('visibilitychange', onVis);
+
+  function setActive(v) {
+    active = !!v;
+    if (active) kick(); else if (raf) { cancelAnimationFrame(raf); raf = 0; }
+  }
+
+  kick();
+
+  return {
+    setState,
+    getState: () => state,
+    setLook(x, y) { lookTgt.x = clamp(x, -1, 1); lookTgt.y = clamp(y, -1, 1); },
+    startle() { startleUntil = performance.now() / 1000 + 0.45; kick(); },
+    setAudioLevel(v) { audio = clamp(v, 0, 1); },
+    setHolo(d) { C.holo.set(d); },
+    setActive,
+    setReducedMotion(v) { reduced = !!v; },
+    dispose() {
+      setActive(false);
+      ro.disconnect();
+      document.removeEventListener('visibilitychange', onVis);
+      scene.traverse((o) => {
+        o.geometry?.dispose?.();
+        const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+        for (const m of mats) { for (const v of Object.values(m)) v?.isTexture && v.dispose(); m.dispose(); }
+      });
+      pmrem.dispose();
+      renderer.dispose();
+    },
+  };
+}
+
+// ===== src/lzn-voice.js =====
+/*
+ * LZN BOT — voz (pt-BR)
+ * ---------------------
+ * Usa o reconhecimento de fala do navegador (Web Speech API).
+ * - Chrome / Edge: completo.  Safari 14.1+: funciona com limitações.
+ * - O microfone só abre depois da autorização do usuário.
+ * - Escuta contínua por palavra-chave ("LZN, ...") é OPCIONAL e começa desligada.
+ *
+ * No app desktop (Tauri/Electron) o mesmo contrato pode ser atendido por
+ * reconhecimento nativo do macOS: basta outro objeto com a mesma API.
+ *
+ * API
+ *   const voice = createVoice({ onState, onPartial, onCommand, onError, onLevel })
+ *   voice.supported           // boolean
+ *   voice.listenOnce()        // aperta-e-fala (atalho, botão, clique)
+ *   voice.cancel()            // cancela e fecha o microfone
+ *   voice.setWakeWord(bool)   // escuta contínua aguardando "LZN"
+ *   voice.speak(text)         // resposta falada (opcional)
+ */
+
+/* Variações de como o reconhecimento costuma escrever "LZN" em português. */
+const WAKE = /^(?:(?:ei|hey|oi|e ai|ô|o)\s+)?(?:lzn|l\s*z\s*n|l\.?\s*z\.?\s*n\.?|elezen|ele\s*ze\s*ene|ele\s*z\s*ene|el\s*zen|eli\s*zen|lizen|lisen|elzen|ele\s*zen|bot\s*lzn|lzn\s*bot)\b[\s,.:!-]*/i;
+
+function normalize(text) {
+  return String(text || '')
+    .toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Remove a palavra-chave. Retorna { woke, rest }. */
+function stripWake(text) {
+  const n = normalize(text);
+  const m = n.match(WAKE);
+  return m ? { woke: true, rest: n.slice(m[0].length).trim() } : { woke: false, rest: n };
+}
+
+/**
+ * Interpreta um comando falado ou digitado.
+ * Retorna { intent, query?, target?, raw }.
+ * Intenções: search | open | progress | tasks | notifications | agenda | sleep | ask
+ */
+function parseCommand(text) {
+  const raw = String(text || '').trim();
+  // duas versões do mesmo texto, com o mesmo comprimento:
+  //   n = sem acentos (para reconhecer a intenção)   l = com acentos (para exibir a busca)
+  const orig = raw.normalize('NFC').replace(/\s+/g, ' ').trim();
+  const l0 = orig.toLowerCase();
+  const n0 = l0.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const same = n0.length === l0.length;
+  const w = n0.match(WAKE);
+  let off = w ? w[0].length : 0;
+  let n = n0.slice(off), l = (same ? l0 : n0).slice(off);
+  const tail = n.match(/[\s?!.]+$/);
+  if (tail) { n = n.slice(0, tail.index); l = l.slice(0, tail.index); }
+  const s = n.trim();
+  if (!s) return { intent: 'empty', raw };
+  const lead = n.length - n.trimStart().length;
+  const show = (m, g) => cleanQuery(l.slice(lead + m.indices[g][0], lead + m.indices[g][1]));
+
+  if (/^(dorme|descansa|vai descansar|modo descanso|tchau|ate mais)\b/.test(s)) return { intent: 'sleep', raw };
+  if (/\b(notificac\w*|avisos?|novidades)\b/.test(s) && !/\b(procura|pesquisa|busca)\b/.test(s)) return { intent: 'notifications', raw };
+  if (/\b(progresso|como (esta|estou|ta|to) (meu dia|hoje|indo)|como estou|minhas metas de hoje)\b/.test(s)) return { intent: 'progress', raw };
+  if (/\b(tarefas?|pendencias?|pendentes?|o que falta)\b/.test(s) && !/\b(procura|pesquisa|busca|encontra)\b/.test(s)) return { intent: 'tasks', raw };
+
+  const open = s.match(/^(?:abre|abrir|abra|mostra|mostre|me mostra|vai para|vai pra|leva para|leva pra)\s+(?:(?:a|o|as|os|minha|meu|minhas|meus)\s+)?(.+)$/d);
+  if (open) {
+    const target = show(open, 1);
+    if (/^agenda\b/.test(open[1])) return { intent: 'agenda', target, raw };
+    return { intent: 'open', target, raw };
+  }
+
+  const search = s.match(/^(?:procura|procure|procurar|pesquisa|pesquise|pesquisar|busca|busque|buscar|encontra|encontre|encontrar|acha|ache|achar|localiza|localize)\s+(?:(?:por|pelo|pela|o|a|os|as|meu|minha|meus|minhas|aquele|aquela|aqueles|aquelas|um|uma)\s+)*(.+)$/d);
+  if (search) return { intent: 'search', query: show(search, 1), raw };
+
+  return { intent: 'ask', query: l.trim(), raw };
+}
+
+function cleanQuery(q) {
+  return q
+    .replace(/(^|\s)(no|na|nos|nas) (cloud|nuvem|drive|live os|sistema)(?=\s|$)/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function createVoice(handlers = {}) {
+  const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+  const h = { onState() {}, onPartial() {}, onCommand() {}, onError() {}, onLevel() {}, ...handlers };
+  let rec = null;
+  let mode = 'off';        // off | once | wake
+  let wakeEnabled = false;
+  let awaitingAfterWake = false;
+  let stream = null, audioCtx = null, levelRaf = 0;
+
+  async function openMeter() {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = audioCtx.createMediaStreamSource(stream);
+      const an = audioCtx.createAnalyser();
+      an.fftSize = 512;
+      src.connect(an);
+      const buf = new Uint8Array(an.fftSize);
+      const tick = () => {
+        an.getByteTimeDomainData(buf);
+        let sum = 0;
+        for (const v of buf) { const d = (v - 128) / 128; sum += d * d; }
+        h.onLevel(Math.min(1, Math.sqrt(sum / buf.length) * 4));
+        levelRaf = requestAnimationFrame(tick);
+      };
+      tick();
+    } catch { /* sem medidor: o reconhecimento ainda funciona */ }
+  }
+  function closeMeter() {
+    cancelAnimationFrame(levelRaf);
+    stream?.getTracks().forEach((t) => t.stop());
+    audioCtx?.close?.();
+    stream = null; audioCtx = null;
+    h.onLevel(0);
+  }
+
+  function build(continuous) {
+    const r = new SR();
+    r.lang = 'pt-BR';
+    r.interimResults = true;
+    r.continuous = continuous;
+    r.maxAlternatives = 1;
+    r.onresult = (e) => {
+      let interim = '', final = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const txt = e.results[i][0].transcript;
+        if (e.results[i].isFinal) final += txt; else interim += txt;
+      }
+      if (mode === 'wake') {
+        const heard = final || interim;
+        const { woke, rest } = stripWake(heard);
+        if (!awaitingAfterWake && woke) { awaitingAfterWake = true; h.onState('listening'); openMeter(); }
+        if (awaitingAfterWake) h.onPartial(rest);
+        if (final && awaitingAfterWake) {
+          awaitingAfterWake = false;
+          closeMeter();
+          if (rest) h.onCommand(final); else h.onState('waiting');
+        }
+        return;
+      }
+      if (interim) h.onPartial(interim);
+      if (final) h.onCommand(final);
+    };
+    r.onerror = (e) => {
+      if (e.error === 'no-speech' || e.error === 'aborted') return;
+      h.onError(e.error === 'not-allowed' || e.error === 'service-not-allowed'
+        ? 'Sem permissão para o microfone.'
+        : `Não consegui ouvir (${e.error}).`);
+      if (e.error === 'not-allowed') { wakeEnabled = false; mode = 'off'; }
+    };
+    r.onend = () => {
+      closeMeter();
+      if (mode === 'wake' && wakeEnabled) { try { r.start(); } catch {} return; }
+      if (mode === 'once') { mode = wakeEnabled ? 'wake' : 'off'; h.onState('idle'); if (wakeEnabled) startWake(); }
+    };
+    return r;
+  }
+
+  function stopRec() { if (rec) { rec.onend = null; try { rec.abort(); } catch {} rec = null; } closeMeter(); }
+
+  function startWake() {
+    stopRec();
+    mode = 'wake';
+    rec = build(true);
+    try { rec.start(); h.onState('wake'); } catch { /* já iniciado */ }
+  }
+
+  return {
+    supported: !!SR,
+    listenOnce() {
+      if (!SR) { h.onError('Este navegador não tem reconhecimento de voz. Use o Chrome ou digite o comando.'); return; }
+      stopRec();
+      mode = 'once';
+      rec = build(false);
+      try { rec.start(); h.onState('listening'); openMeter(); }
+      catch { h.onError('O microfone não pôde ser iniciado.'); }
+    },
+    cancel() {
+      const keepWake = wakeEnabled;
+      stopRec();
+      mode = 'off';
+      h.onState('idle');
+      if (keepWake) startWake();
+    },
+    setWakeWord(on) {
+      wakeEnabled = !!on && !!SR;
+      if (wakeEnabled) startWake(); else { stopRec(); mode = 'off'; h.onState('idle'); }
+      return wakeEnabled;
+    },
+    get wakeEnabled() { return wakeEnabled; },
+    speak(text) {
+      if (!('speechSynthesis' in window) || !text) return;
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'pt-BR';
+      u.rate = 1.05;
+      const v = speechSynthesis.getVoices().find((x) => x.lang?.toLowerCase().startsWith('pt'));
+      if (v) u.voice = v;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+    },
+    dispose() { wakeEnabled = false; stopRec(); },
+  };
+}
+
+// ===== src/lzn-bot.js =====
+/*
+ * LZN BOT — módulo principal (personagem + interface + voz + notificações)
+ * -----------------------------------------------------------------------
+ * O LZN BOT não é uma IA separada: é a interface visual do LZN Assistant.
+ * Ele não busca, não guarda e não inventa dados. Tudo que ele mostra vem dos
+ * "providers" que o Live OS conecta (busca no Cloud, agenda, tarefas, IA).
+ * Função sem provider conectado = o bot diz que ainda não está conectado.
+ *
+ *   import { createLznBot } from './lzn-bot.js';
+ *   const bot = createLznBot({
+ *     providers: {
+ *       search:   async (query, { signal, onProgress }) => [{ id, title, subtitle, kind, href }],
+ *       open:     async (target) => true,             // 'projetos', 'agenda', item...
+ *       progress: async () => ({ title, body, progress }),
+ *       tasks:    async () => ({ title, body, items }),
+ *       ask:      async (text, { signal }) => ({ text, results? }),
+ *     },
+ *   });
+ *   bot.notify({ type: 'mission', title: 'Nova missão disponível.', body: 'Treino de hoje às 09:00.' });
+ *
+ * Eventos: bot.on('state' | 'command' | 'notify' | 'action' | 'open' | 'result', fn)
+ */
+
+
+/* ---------- ícones (traço fino, herdam a cor do texto) ---------- */
+const P = {
+  mission: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
+  progress: '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
+  project: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 11h18M7 7l2-4M12 7l2-4M17 7l2-4"/>',
+  finance: '<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.8 3 2 3 .9 3 2-1.3 2-3 2c-1.3 0-2.4-.5-3-1.5M12 6v12"/>',
+  reminder: '<path d="M6 9a6 6 0 1 1 12 0c0 6 3 7 3 7H3s3-1 3-7"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  doc: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+  video: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',
+  event: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  task: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  cloud: '<path d="M7 18a4.5 4.5 0 1 1 .9-8.9A6 6 0 0 1 19 11a3.5 3.5 0 0 1-1 7z"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  ref: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/>',
+};
+const icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${P[k] || P.info}</svg>`;
+const KIND = { folder: 'folder', project: 'folder', doc: 'doc', document: 'doc', file: 'doc', video: 'video', event: 'event', task: 'task', reference: 'ref', image: 'ref' };
+const NOTE_LABEL = { mission: 'Missão', progress: 'Progresso', project: 'Projeto', finance: 'Finanças', reminder: 'Lembrete', info: 'Live OS' };
+
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const PRIORITY = { high: 3, normal: 2, low: 1 };
+
+function createLznBot(options = {}) {
+  const o = {
+    mount: document.body,
+    providers: {},
+    storageKey: 'lzn-bot',
+    sleepAfterMs: 120000,        // dorme depois de 2 min sem interação (0 = nunca)
+    modelUrl: null,              // .glb profissional, quando existir
+    labels: {},
+    ...options,
+  };
+  const providers = { search: null, open: null, agenda: null, progress: null, tasks: null, ask: null, ...o.providers };
+  const L = {
+    greeting: 'Qual vai ser a próxima?',
+    listening: 'Estou ouvindo…',
+    listeningSub: 'Fale um comando ou peça uma busca.',
+    found: 'Pronto! Encontrei.',
+    notFound: 'Não encontrei nada.',
+    sleeping: 'Modo descanso…',
+    sleepingSub: 'Até a próxima!',
+    notConnected: 'Ainda não estou conectado a isso.',
+    notConnectedSub: 'Essa função depende da integração com o Live OS.',
+    ...o.labels,
+  };
+
+  /* ---------- ajustes persistidos (só conveniência deste navegador) ---------- */
+  const reducedPref = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const defaults = { minimized: false, sounds: true, wake: false, speak: false, reduced: reducedPref, autoSleep: true };
+  let settings = { ...defaults };
+  try { settings = { ...defaults, ...JSON.parse(localStorage.getItem(o.storageKey) || '{}') }; } catch {}
+  settings.wake = false; // escuta contínua nunca começa sozinha: precisa ser ligada a cada sessão
+  const save = () => { try { localStorage.setItem(o.storageKey, JSON.stringify({ ...settings, wake: false })); } catch {} };
+
+  /* ---------- eventos ---------- */
+  const listeners = {};
+  const on = (ev, fn) => ((listeners[ev] ||= new Set()).add(fn), () => listeners[ev].delete(fn));
+  const emit = (ev, data) => listeners[ev]?.forEach((fn) => { try { fn(data); } catch (e) { console.error(e); } });
+
+  /* ---------- DOM ---------- */
+  const root = document.createElement('div');
+  root.className = 'lzn-bot';
+  root.dataset.state = 'idle';
+  root.innerHTML = `
+    <div class="lzn-mic lzn-glass" role="status" aria-live="polite">
+      <span class="lzn-mic-t">Microfone ativo</span>
+      <button class="lzn-btn" type="button" data-act="cancel">Cancelar <kbd style="opacity:.6;font:inherit">Esc</kbd></button>
+    </div>
+    <div class="lzn-stack" aria-live="polite"></div>
+    <div class="lzn-bubble lzn-glass" role="status" aria-live="polite">
+      <div class="lzn-wave" hidden>${Array.from({ length: 7 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</div>
+      <div><b></b><span></span></div>
+    </div>
+    <section class="lzn-panel lzn-glass" role="dialog" aria-label="LZN BOT" aria-modal="false">
+      <div class="lzn-head">
+        <div><div class="lzn-brand">LZN BOT</div><div class="lzn-title"></div></div>
+        <button class="lzn-x" type="button" data-act="close" aria-label="Fechar">×</button>
+      </div>
+      <form class="lzn-search" autocomplete="off">
+        ${icon('search')}
+        <input class="lzn-input" name="q" placeholder="Buscar no Cloud ou dar um comando…" aria-label="Comando ou busca" />
+        <button class="lzn-icon-btn" type="button" data-act="listen" aria-label="Comando por voz">${icon('mic')}</button>
+      </form>
+      <div class="lzn-body"></div>
+      <nav class="lzn-tabs" role="tablist">
+        <button class="lzn-tab" role="tab" data-view="home">Início</button>
+        <button class="lzn-tab" role="tab" data-view="notes">Avisos</button>
+        <button class="lzn-tab" role="tab" data-view="history">Histórico</button>
+        <button class="lzn-tab" role="tab" data-view="settings">Ajustes</button>
+      </nav>
+    </section>
+    <button class="lzn-stage" type="button" aria-label="LZN BOT: abrir assistente" aria-haspopup="dialog">
+      <canvas aria-hidden="true"></canvas>
+      <span class="lzn-status"><span class="lzn-count"></span><span class="lzn-dot"></span></span>
+    </button>`;
+  o.mount.appendChild(root);
+
+  const $ = (s) => root.querySelector(s);
+  const stage = $('.lzn-stage'), canvas = $('canvas'), bubble = $('.lzn-bubble'), stack = $('.lzn-stack');
+  const panel = $('.lzn-panel'), body = $('.lzn-body'), input = $('.lzn-input'), mic = $('.lzn-mic'), count = $('.lzn-count');
+  const wave = $('.lzn-wave'), waveBars = [...wave.children];
+
+  /* ---------- personagem 3D (com plano B se não houver WebGL) ---------- */
+  let core;
+  try {
+    core = createBotCore(canvas, { modelUrl: o.modelUrl, reducedMotion: settings.reduced });
+  } catch (err) {
+    console.warn('[LZN BOT] WebGL indisponível, usando o selo estático.', err);
+    canvas.remove();
+    stage.insertAdjacentHTML('afterbegin', '<span class="lzn-fallback" aria-hidden="true">LZN</span>');
+    core = { setState() {}, getState: () => 'idle', setLook() {}, startle() {}, setAudioLevel() {}, setHolo() {}, setActive() {}, setReducedMotion() {}, dispose() {} };
+  }
+
+  /* ---------- sons discretos (Web Audio, sem arquivos) ---------- */
+  let actx = null;
+  function blip(notes, type = 'sine', gain = 0.035) {
+    if (!settings.sounds) return;
+    try {
+      actx ||= new (window.AudioContext || window.webkitAudioContext)();
+      let t = actx.currentTime;
+      for (const [f, d] of notes) {
+        const osc = actx.createOscillator(), g = actx.createGain();
+        osc.type = type; osc.frequency.value = f;
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(gain, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        osc.connect(g).connect(actx.destination);
+        osc.start(t); osc.stop(t + d + 0.02);
+        t += d * 0.7;
+      }
+    } catch {}
+  }
+  const SND = {
+    listen: () => blip([[660, 0.09], [990, 0.12]]),
+    success: () => blip([[784, 0.1], [988, 0.1], [1318, 0.18]], 'triangle'),
+    note: () => blip([[1046, 0.14], [1568, 0.2]], 'sine', 0.025),
+    cancel: () => blip([[520, 0.08], [390, 0.12]]),
+  };
+
+  /* ---------- estado ---------- */
+  let state = 'idle';
+  let stateTimer = 0, sleepTimer = 0;
+  function setState(next, { holdMs = 0, then = 'idle' } = {}) {
+    clearTimeout(stateTimer);
+    state = next;
+    root.dataset.state = next;
+    core.setState(next);
+    emit('state', next);
+    if (holdMs) stateTimer = setTimeout(() => setState(then), holdMs);
+    armSleep();
+  }
+  function armSleep() {
+    clearTimeout(sleepTimer);
+    if (!settings.autoSleep || !o.sleepAfterMs || state !== 'idle' || panelOpen) return;
+    sleepTimer = setTimeout(() => goSleep(), o.sleepAfterMs);
+  }
+  function goSleep() {
+    closePanel();
+    setState('sleep');
+    say(L.sleeping, L.sleepingSub, { ttl: 2600 });
+  }
+  function wake() { if (state === 'sleep') setState('idle'); }
+
+  /* ---------- balão ---------- */
+  let bubbleTimer = 0;
+  function say(title, sub = '', { ttl = 4200, wave: showWave = false, speak = true } = {}) {
+    clearTimeout(bubbleTimer);
+    bubble.querySelector('b').textContent = title || '';
+    bubble.querySelector('span').textContent = sub || '';
+    bubble.querySelector('span').hidden = !sub;
+    wave.hidden = !showWave;
+    bubble.dataset.on = '';
+    if (ttl) bubbleTimer = setTimeout(hush, ttl);
+    if (speak && settings.speak && title) voice.speak(sub ? `${title} ${sub}` : title);
+  }
+  function hush() { delete bubble.dataset.on; }
+
+  /* ---------- histórico de interações (memória da sessão) ---------- */
+  const history = [];
+  function log(who, text) {
+    history.unshift({ who, text, at: new Date() });
+    if (history.length > 60) history.pop();
+    if (panelOpen && view === 'history') render();
+  }
+
+  /* ---------- notificações ---------- */
+  const notes = [];            // central: todas
+  const live = new Map();      // visíveis agora: id -> { el, timer }
+  let unread = 0;
+  const updateCount = () => { count.textContent = unread ? String(Math.min(unread, 99)) : ''; };
+
+  function noteHTML(n, inCenter = false) {
+    const acts = (n.actions || []).map((a) => `<button class="lzn-btn" type="button" data-note="${esc(n.id)}" data-action="${esc(a.id)}" ${a.primary ? 'data-primary' : ''}>${esc(a.label)}</button>`).join('');
+    const bar = typeof n.progress === 'number' ? `<div class="lzn-bar" role="progressbar" aria-valuenow="${Math.round(n.progress * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="--p:${Math.round(Math.max(0, Math.min(1, n.progress)) * 100)}%"></i></div>` : '';
+    const when = inCenter ? ` · ${n.at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : '';
+    return `<span class="lzn-ico">${icon(n.type in NOTE_LABEL ? n.type : 'info')}</span>
+      <span class="lzn-note-k">LZN BOT · ${esc(NOTE_LABEL[n.type] || 'Live OS')}${when}</span>
+      ${inCenter ? '' : `<button class="lzn-x" type="button" data-dismiss="${esc(n.id)}" aria-label="Dispensar">×</button>`}
+      <span class="lzn-note-t">${esc(n.title)}</span>
+      ${n.body ? `<span class="lzn-note-b">${esc(n.body)}</span>` : ''}${bar}${acts ? `<div class="lzn-acts">${acts}</div>` : ''}`;
+  }
+
+  /**
+   * Notificação vinda de um evento REAL do Live OS.
+   * { id?, type: mission|progress|project|finance|reminder|info, title, body?, progress?(0..1),
+   *   actions?: [{ id, label, primary? }], priority?: low|normal|high, ttl?(ms; 0 = fica) }
+   */
+  function notify(input) {
+    const n = { ...input, id: input.id || uid(), type: input.type || 'info', priority: input.priority || 'normal', at: new Date(), read: false };
+    if (!n.title) throw new Error('[LZN BOT] notify() precisa de title');
+    const existing = notes.findIndex((x) => x.id === n.id);
+    if (existing >= 0) notes.splice(existing, 1); else unread++;
+    notes.unshift(n);
+    if (notes.length > 50) notes.pop();
+    updateCount();
+    emit('notify', n);
+
+    if (panelOpen && view === 'notes') { markAllRead(); render(); return n.id; }
+
+    // personagem aparece para entregar e depois volta
+    if (['idle', 'hover', 'sleep'].includes(state) && !settings.minimized) {
+      if (stage.dataset.peek) delete stage.dataset.peek;
+      setState('deliver', { holdMs: 1600 });
+    }
+    SND.note();
+
+    // limita a 3 visíveis, prioriza as mais importantes
+    if (live.has(n.id)) dismiss(n.id, true);
+    const el = document.createElement('article');
+    el.className = 'lzn-note lzn-glass';
+    el.dataset.priority = n.priority;
+    el.innerHTML = noteHTML(n);
+    stack.appendChild(el);
+    const ttl = n.ttl ?? (n.priority === 'high' ? 0 : n.priority === 'low' ? 6000 : 9000);
+    live.set(n.id, { el, n, timer: ttl ? setTimeout(() => dismiss(n.id), ttl) : 0 });
+    const visible = [...live.values()].sort((a, b) => (PRIORITY[b.n.priority] - PRIORITY[a.n.priority]) || (b.n.at - a.n.at));
+    visible.slice(3).forEach((v) => dismiss(v.n.id));
+    return n.id;
+  }
+  function dismiss(id, instant = false) {
+    const v = live.get(id);
+    if (!v) return;
+    clearTimeout(v.timer);
+    live.delete(id);
+    if (instant) { v.el.remove(); return; }
+    v.el.dataset.out = '';
+    setTimeout(() => v.el.remove(), 320);
+  }
+  function markAllRead() { notes.forEach((n) => (n.read = true)); unread = 0; updateCount(); }
+
+  stack.addEventListener('click', (e) => {
+    const d = e.target.closest('[data-dismiss]');
+    if (d) { dismiss(d.dataset.dismiss); return; }
+    const a = e.target.closest('[data-action]');
+    if (a) { emit('action', { noteId: a.dataset.note, actionId: a.dataset.action }); dismiss(a.dataset.note); }
+  });
+
+  /* ---------- painel ---------- */
+  let panelOpen = false, view = 'home', results = [], lastQuery = '';
+  function openPanel(v = 'home') {
+    wake();
+    view = v;
+    panelOpen = true;
+    panel.dataset.on = '';
+    stage.setAttribute('aria-expanded', 'true');
+    if (v === 'notes') markAllRead();
+    render();
+    hush();
+    if (v === 'home') setTimeout(() => input.focus({ preventScroll: true }), 60);
+    clearTimeout(sleepTimer);
+  }
+  function closePanel() {
+    if (!panelOpen) return;
+    panelOpen = false;
+    delete panel.dataset.on;
+    stage.setAttribute('aria-expanded', 'false');
+    armSleep();
+  }
+
+  const ACTIONS = [
+    { id: 'search', ico: 'cloud', t: 'Pesquisar no Cloud', s: 'Projetos, arquivos, referências e documentos' },
+    { id: 'projects', ico: 'folder', t: 'Abrir projetos', s: 'Ir direto para os seus projetos' },
+    { id: 'notes', ico: 'reminder', t: 'Ver notificações', s: 'Tudo o que o Live OS avisou' },
+    { id: 'ask', ico: 'grid', t: 'Consultar Live OS', s: 'Agenda, tarefas, metas e progresso' },
+    { id: 'voice', ico: 'mic', t: 'Iniciar comando por voz', s: 'Fale “LZN, procura…”', kbd: '⌥ L' },
+  ];
+
+  function render() {
+    $('.lzn-title').textContent = { home: L.greeting, results: 'Resultados', notes: 'Notificações', history: 'Histórico', settings: 'Ajustes' }[view];
+    root.querySelectorAll('.lzn-tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.view === view || (view === 'results' && t.dataset.view === 'home'))));
+    let html = '';
+    if (view === 'home') {
+      html = ACTIONS.map((a) => `<button class="lzn-item" type="button" data-go="${a.id}"><span class="lzn-ico">${icon(a.ico)}</span><span><b>${a.t}</b><small>${a.s}</small></span>${a.kbd ? `<kbd>${a.kbd}</kbd>` : ''}</button>`).join('');
+    } else if (view === 'results') {
+      html = `<div class="lzn-sec">${results.length} ${results.length === 1 ? 'resultado' : 'resultados'} para “${esc(lastQuery)}”</div>` +
+        (results.length ? results.map((r, i) => `<button class="lzn-item" type="button" data-result="${i}"><span class="lzn-ico">${icon(KIND[r.kind] || 'doc')}</span><span><b>${esc(r.title)}</b>${r.subtitle ? `<small>${esc(r.subtitle)}</small>` : ''}</span>${icon('arrow').replace('<svg', '<svg width="16" height="16" style="stroke:currentColor;fill:none;stroke-width:1.6;opacity:.5"')}</button>`).join('')
+          : `<div class="lzn-empty">Nada encontrado no Cloud para essa busca.<br>Tente outro nome, cliente ou ano.</div>`);
+    } else if (view === 'notes') {
+      html = notes.length
+        ? notes.map((n) => `<article class="lzn-note" style="animation:none;padding:10px;border:0;background:none;box-shadow:none" data-priority="${esc(n.priority)}">${noteHTML(n, true)}</article>`).join('')
+        : `<div class="lzn-empty">Nenhuma notificação ainda.<br>Elas aparecem aqui quando o Live OS registrar algo.</div>`;
+    } else if (view === 'history') {
+      html = history.length
+        ? history.map((h) => `<div class="lzn-item" style="cursor:default"><span class="lzn-ico">${icon(h.who === 'user' ? 'mic' : 'grid')}</span><span><b>${esc(h.text)}</b><small>${h.who === 'user' ? 'Você' : 'LZN BOT'} · ${h.at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</small></span></div>`).join('')
+        : `<div class="lzn-empty">Nenhuma interação nesta sessão.</div>`;
+    } else if (view === 'settings') {
+      const sw = (k, t, s, dis = false) => `<label class="lzn-switch"><span><b>${t}</b><small>${s}</small></span><input type="checkbox" data-set="${k}" ${settings[k] ? 'checked' : ''} ${dis ? 'disabled' : ''}><i></i></label>`;
+      html = sw('sounds', 'Sons', 'Toques curtos ao ouvir, concluir e avisar.') +
+        sw('wake', 'Escuta por palavra-chave', voice.supported ? 'Fica atento a “LZN, …”. Desligada por padrão; o indicador de microfone aparece enquanto estiver ativa.' : 'Este navegador não oferece reconhecimento de voz.', !voice.supported) +
+        sw('speak', 'Resposta falada', 'O LZN BOT lê as respostas em voz alta (beta).') +
+        sw('autoSleep', 'Descansar quando parado', 'Dorme depois de alguns minutos sem interação.') +
+        sw('reduced', 'Reduzir movimento', 'Animações mais suaves e sem saltos.') +
+        sw('minimized', 'Minimizar para ícone', 'Esconde o personagem e deixa só o selo LZN.');
+    }
+    body.innerHTML = html;
+  }
+
+  body.addEventListener('click', (e) => {
+    const go = e.target.closest('[data-go]')?.dataset.go;
+    if (go === 'search') { input.placeholder = 'O que você procura no Cloud?'; input.focus(); return; }
+    if (go === 'projects') { handleCommand('abre projetos', 'panel'); return; }
+    if (go === 'notes') { view = 'notes'; markAllRead(); render(); return; }
+    if (go === 'ask') { input.placeholder = 'Ex.: como está meu progresso hoje?'; input.focus(); return; }
+    if (go === 'voice') { listen(); return; }
+    const ri = e.target.closest('[data-result]')?.dataset.result;
+    if (ri != null) {
+      const item = results[+ri];
+      emit('result', item);
+      if (providers.open) providers.open(item); else if (item.href) location.href = item.href;
+      return;
+    }
+    const a = e.target.closest('[data-action]');
+    if (a) emit('action', { noteId: a.dataset.note, actionId: a.dataset.action });
+  });
+  body.addEventListener('change', (e) => {
+    const k = e.target.dataset.set;
+    if (!k) return;
+    setSettings({ [k]: e.target.checked });
+  });
+  root.querySelectorAll('.lzn-tab').forEach((t) => t.addEventListener('click', () => { view = t.dataset.view; if (view === 'notes') markAllRead(); render(); }));
+  panel.addEventListener('click', (e) => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'close') closePanel();
+    if (act === 'listen') listen();
+  });
+  $('.lzn-search').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = input.value.trim();
+    if (!v) return;
+    input.value = '';
+    handleCommand(v, 'text');
+  });
+  mic.addEventListener('click', (e) => { if (e.target.closest('[data-act="cancel"]')) cancel(); });
+
+  /* ---------- comandos ---------- */
+  let searchAbort = null;
+  async function handleCommand(text, source = 'text') {
+    wake();
+    const cmd = parseCommand(text);
+    log('user', text);
+    emit('command', { ...cmd, source });
+    switch (cmd.intent) {
+      case 'empty': return say('Pode falar.', 'Ex.: “LZN, procura meu último projeto.”');
+      case 'sleep': return goSleep();
+      case 'notifications': return openPanel('notes');
+      case 'search': return search(cmd.query);
+      case 'agenda':
+      case 'open': {
+        const fn = cmd.intent === 'agenda' ? (providers.agenda || providers.open) : providers.open;
+        if (!fn) return notConnected();
+        setState('thinking');
+        try {
+          const ok = await fn(cmd.target);
+          if (ok === false) { setState('idle'); return reply(`Não achei “${cmd.target}” no Live OS.`); }
+          setState('success', { holdMs: 1600 });
+          SND.success();
+          return reply(`Abrindo ${cmd.target}.`);
+        } catch (err) { return fail(err); }
+      }
+      case 'progress':
+      case 'tasks': {
+        const fn = providers[cmd.intent];
+        if (!fn) return notConnected();
+        setState('thinking');
+        try {
+          const r = await fn();
+          setState('success', { holdMs: 1400 });
+          SND.success();
+          if (r?.items?.length && panelOpen) { results = r.items; lastQuery = r.title || 'tarefas'; view = 'results'; render(); }
+          return reply(r?.title || 'Pronto.', r?.body || '', { progress: r?.progress });
+        } catch (err) { return fail(err); }
+      }
+      default: { // pergunta livre → cérebro do LZN Assistant
+        if (!providers.ask) return notConnected();
+        setState('thinking');
+        searchAbort?.abort();
+        searchAbort = new AbortController();
+        try {
+          const r = await providers.ask(cmd.raw, { signal: searchAbort.signal });
+          const textOut = typeof r === 'string' ? r : r?.text;
+          if (r?.results?.length) { results = r.results; lastQuery = cmd.query; openPanel('results'); }
+          setState('success', { holdMs: 1400 });
+          return reply(textOut || 'Pronto.');
+        } catch (err) { if (err?.name !== 'AbortError') fail(err); }
+      }
+    }
+  }
+  function reply(title, sub = '', extra = {}) {
+    log('bot', sub ? `${title} ${sub}` : title);
+    say(title, sub, { ttl: 5200 });
+    if (typeof extra.progress === 'number') notify({ type: 'progress', title, body: sub, progress: extra.progress, priority: 'low' });
+  }
+  function notConnected() {
+    setState('idle');
+    log('bot', L.notConnected);
+    say(L.notConnected, L.notConnectedSub, { ttl: 5200 });
+  }
+  function fail(err) {
+    console.error('[LZN BOT]', err);
+    setState('idle');
+    log('bot', 'Algo deu errado.');
+    say('Algo deu errado.', 'Tente de novo em instantes.');
+  }
+
+  async function search(query) {
+    if (!query) return say('O que eu procuro?', 'Ex.: “projetos de 2027”.');
+    if (!providers.search) return notConnected();
+    searchAbort?.abort();
+    searchAbort = new AbortController();
+    const { signal } = searchAbort;
+    lastQuery = query;
+    hush();
+    setState('thinking');
+    let shown = 0.04, real = null;
+    core.setHolo({ title: 'BUSCANDO NO CLOUD', query, progress: shown });
+    // indicador de carregamento: usa o progresso real se o provider informar
+    const tick = setInterval(() => {
+      shown = real != null ? real : shown + (0.9 - shown) * 0.08;
+      core.setHolo({ progress: shown });
+    }, 120);
+    const t0 = performance.now();
+    setTimeout(() => { if (!signal.aborted && state === 'thinking') setState('searching'); }, 380);
+    try {
+      const list = await providers.search(query, { signal, onProgress: (p) => (real = Math.max(0, Math.min(1, p))) });
+      if (signal.aborted) return;
+      const wait = Math.max(0, 900 - (performance.now() - t0)); // tempo mínimo para a animação ser lida
+      await new Promise((r) => setTimeout(r, wait));
+      clearInterval(tick);
+      core.setHolo({ progress: 1 });
+      results = Array.isArray(list) ? list : [];
+      if (!results.length) {
+        setState('idle');
+        log('bot', `${L.notFound} (${query})`);
+        say(L.notFound, `Nada para “${query}” no Cloud.`);
+        if (panelOpen) { view = 'results'; render(); }
+        return;
+      }
+      setState('success', { holdMs: 1700 });
+      SND.success();
+      log('bot', `${results.length} resultados para “${query}”`);
+      openPanel('results');
+      say(L.found, `${results.length} ${results.length === 1 ? 'item' : 'itens'} para “${query}”.`);
+    } catch (err) {
+      clearInterval(tick);
+      if (err?.name === 'AbortError') return;
+      fail(err);
+    } finally { clearInterval(tick); }
+  }
+
+  /* ---------- voz ---------- */
+  const voice = createVoice({
+    onState(s) {
+      if (s === 'listening') {
+        wake();
+        mic.dataset.on = '';
+        mic.querySelector('.lzn-mic-t').textContent = 'Microfone ativo';
+        setState('listening');
+        SND.listen();
+        say(L.listening, L.listeningSub, { ttl: 0, wave: true, speak: false });
+      } else if (s === 'wake') {
+        mic.dataset.on = '';
+        mic.querySelector('.lzn-mic-t').textContent = 'Escuta por palavra-chave ativa';
+      } else if (s === 'waiting') {
+        say('Sim?', 'Pode falar.', { ttl: 3000, speak: false });
+      } else { // idle
+        if (!voice.wakeEnabled) delete mic.dataset.on;
+        else mic.querySelector('.lzn-mic-t').textContent = 'Escuta por palavra-chave ativa';
+        if (state === 'listening') { setState('idle'); hush(); }
+      }
+    },
+    onPartial(t) { if (t) say(L.listening, t, { ttl: 0, wave: true, speak: false }); },
+    onCommand(t) { hush(); if (!voice.wakeEnabled) delete mic.dataset.on; handleCommand(t, 'voice'); },
+    onError(msg) { delete mic.dataset.on; setState('idle'); say('Não consegui ouvir.', msg, { ttl: 5000 }); },
+    onLevel(v) {
+      core.setAudioLevel(v);
+      waveBars.forEach((b, i) => b.style.setProperty('--l', Math.max(0, v * (0.6 + Math.sin(i * 1.7 + performance.now() / 120) * 0.4)).toFixed(2)));
+    },
+  });
+
+  function listen() {
+    closePanel();
+    if (!voice.supported) {
+      say('Voz indisponível aqui.', 'Use o Chrome ou digite o comando no painel.', { ttl: 5000 });
+      return;
+    }
+    voice.listenOnce();
+  }
+  function cancel() {
+    searchAbort?.abort();
+    voice.cancel();
+    if (!voice.wakeEnabled) delete mic.dataset.on;
+    SND.cancel();
+    if (['listening', 'thinking', 'searching'].includes(state)) setState('idle');
+    hush();
+  }
+
+  /* ---------- cursor: olhar, curiosidade e desvio ---------- */
+  let base = stage.getBoundingClientRect();
+  const measure = () => {
+    const prev = stage.style.transition;
+    stage.style.transition = 'none';
+    const peek = stage.dataset.peek; delete stage.dataset.peek;
+    base = stage.getBoundingClientRect();
+    if (peek) stage.dataset.peek = peek;
+    void stage.offsetWidth;
+    stage.style.transition = prev;
+  };
+  addEventListener('resize', measure);
+  let px = -1, py = -1, lastT = 0, speed = 0, moveRaf = 0, peekTimer = 0;
+  const INTERACTIVE = 'a,button,input,select,textarea,[role="button"],[role="link"],[tabindex]:not([tabindex="-1"])';
+
+  function peek() {
+    if (stage.dataset.peek || panelOpen) return;
+    core.startle();
+    stage.dataset.peek = 'right';
+    clearTimeout(peekTimer);
+    const back = () => {
+      const d = Math.hypot(px - (base.left + base.width / 2), py - (base.top + base.height / 2));
+      if (d < Math.max(base.width, base.height) * 0.75) { peekTimer = setTimeout(back, 1200); return; }
+      delete stage.dataset.peek;
+    };
+    peekTimer = setTimeout(back, 2600);
+  }
+
+  function onMove(e) {
+    const now = performance.now();
+    const dx = e.clientX - px, dy = e.clientY - py;
+    if (px >= 0 && now > lastT) speed = speed * 0.6 + (Math.hypot(dx, dy) / (now - lastT)) * 0.4;
+    px = e.clientX; py = e.clientY; lastT = now;
+    if (moveRaf) return;
+    moveRaf = requestAnimationFrame(() => {
+      moveRaf = 0;
+      const cx = base.left + base.width / 2, cy = base.top + base.height * 0.35;
+      core.setLook((px - cx) / (innerWidth * 0.45), -(py - cy) / (innerHeight * 0.45));
+      if (state === 'sleep' || panelOpen || settings.minimized) return;
+      const d = Math.hypot(px - cx, py - (base.top + base.height / 2));
+      const inside = px > base.left && px < base.right && py > base.top && py < base.bottom;
+
+      // 1) chegou rápido → se esquiva (o usuário estava indo para outro lugar)
+      if (d < 130 && speed > 1.4 && ['idle', 'hover'].includes(state)) { peek(); return; }
+      // 2) cursor parado em cima de algo clicável da página que o bot cobre → sai da frente
+      if (inside && !stage.dataset.peek) {
+        const under = document.elementsFromPoint(px, py).find((el) => !root.contains(el));
+        if (under?.closest(INTERACTIVE)) { peek(); return; }
+      }
+      // 3) aproximação calma → percebe e fica curioso (e clicável)
+      if (d < 280 && state === 'idle') setState('hover');
+      else if (d > 340 && state === 'hover') setState('idle');
+    });
+  }
+  addEventListener('pointermove', onMove, { passive: true });
+
+  /* ---------- clique, teclado ---------- */
+  stage.addEventListener('click', () => {
+    if (stage.dataset.peek) { delete stage.dataset.peek; return; }
+    if (settings.minimized) { setSettings({ minimized: false }); return; }
+    if (state === 'listening') { cancel(); return; }
+    panelOpen ? closePanel() : openPanel('home');
+  });
+  function onKey(e) {
+    if (e.altKey && e.code === 'KeyL') { e.preventDefault(); state === 'listening' ? cancel() : listen(); return; }
+    if (e.key === 'Escape') {
+      if (state === 'listening' || state === 'searching' || state === 'thinking') cancel();
+      else if (panelOpen) { closePanel(); stage.focus(); }
+    }
+  }
+  addEventListener('keydown', onKey);
+  const onOutside = (e) => { if (panelOpen && !root.contains(e.target)) closePanel(); };
+  document.addEventListener('pointerdown', onOutside);
+
+  /* ---------- ajustes ---------- */
+  function setSettings(patch) {
+    settings = { ...settings, ...patch };
+    if ('wake' in patch) settings.wake = voice.setWakeWord(patch.wake);
+    if ('reduced' in patch) core.setReducedMotion(settings.reduced);
+    if ('autoSleep' in patch) armSleep();
+    if ('minimized' in patch) applyMinimized();
+    save();
+    if (panelOpen && view === 'settings') render();
+  }
+  function applyMinimized() {
+    if (settings.minimized) {
+      closePanel();
+      core.setActive(false);
+      stage.style.cssText = 'width:56px;height:56px;border-radius:50%';
+      stage.setAttribute('aria-label', 'LZN BOT minimizado: restaurar');
+      if (!stage.querySelector('.lzn-fallback')) stage.insertAdjacentHTML('afterbegin', '<span class="lzn-fallback lzn-mini" aria-hidden="true" style="inset:0;font-size:14px">LZN</span>');
+      canvas.style.visibility = 'hidden';
+    } else {
+      stage.style.cssText = '';
+      stage.setAttribute('aria-label', 'LZN BOT: abrir assistente');
+      stage.querySelector('.lzn-mini')?.remove();
+      canvas.style.visibility = '';
+      core.setActive(true);
+    }
+    requestAnimationFrame(measure);
+  }
+  if (settings.minimized) applyMinimized();
+
+  armSleep();
+
+  /* ---------- API pública ---------- */
+  return {
+    on,
+    setState: (s) => setState(s),
+    getState: () => state,
+    say,
+    notify,
+    dismiss,
+    clearNotifications() { notes.length = 0; unread = 0; updateCount(); [...live.keys()].forEach((id) => dismiss(id)); },
+    search,
+    command: (text) => handleCommand(text, 'api'),
+    listen,
+    cancel,
+    open: openPanel,
+    close: closePanel,
+    sleep: goSleep,
+    wake,
+    setProvider(name, fn) { providers[name] = fn; },
+    setHolo: (d) => core.setHolo(d),
+    getSettings: () => ({ ...settings }),
+    setSettings,
+    destroy() {
+      voice.dispose();
+      core.dispose();
+      removeEventListener('pointermove', onMove);
+      removeEventListener('keydown', onKey);
+      removeEventListener('resize', measure);
+      document.removeEventListener('pointerdown', onOutside);
+      clearTimeout(stateTimer); clearTimeout(sleepTimer); clearTimeout(bubbleTimer); clearTimeout(peekTimer);
+      root.remove();
+    },
+  };
+}
+
+
+/* ================= DEMO ================= */
+{
+  // relógio real
+  const hh = document.getElementById('hh'), dd = document.getElementById('dd');
+  const tick = () => {
+    const d = new Date();
+    hh.textContent = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    dd.textContent = d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).replace('.', '').toUpperCase();
+  };
+  tick(); setInterval(tick, 10000);
+
+  // dados de exemplo (só desta prévia)
+  const SAMPLE = [
+    { title: 'THE 2026 FILM', subtitle: 'Exemplo · documento · alterado hoje', kind: 'doc', k: 'projeto ultimo film 2026 documento' },
+    { title: 'Aftermovie Gen2Rise', subtitle: 'Exemplo · vídeo · 3 min · 4K', kind: 'video', k: 'aftermovie gen2rise video projeto 2027' },
+    { title: 'Projetos LZN', subtitle: 'Exemplo · pasta · 3 itens', kind: 'folder', k: 'projetos projeto pasta lzn' },
+    { title: 'Fiat Picapes — Reels #1', subtitle: 'Exemplo · projeto 2027', kind: 'video', k: 'fiat picapes reels projeto 2027' },
+    { title: 'Sem Atalhos — cotas 2027', subtitle: 'Exemplo · apresentação', kind: 'doc', k: 'sem atalhos deck cotas 2027 projeto' },
+    { title: 'Decathlon — briefing', subtitle: 'Exemplo · arquivo PDF', kind: 'doc', k: 'decathlon arquivo briefing' },
+    { title: 'Referências Neo-Digital', subtitle: 'Exemplo · 24 imagens', kind: 'reference', k: 'referencias visuais neo digital moodboard' },
+  ];
+  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const STOP = new Set(['de', 'da', 'do', 'dos', 'das', 'e', 'o', 'a', 'meu', 'minha', 'meus', 'minhas', 'aquele', 'aquela', 'arquivo']);
+
+  const bot = createLznBot({
+    sleepAfterMs: 0,
+    providers: {
+      async search(q, { signal, onProgress }) {
+        const words = norm(q).split(/\s+/).filter((w) => w && !STOP.has(w));
+        for (let i = 1; i <= 5; i++) {
+          await new Promise((r) => setTimeout(r, 260));
+          if (signal.aborted) throw new DOMException('cancelado', 'AbortError');
+          onProgress(i / 5);
+        }
+        const hit = SAMPLE.filter((it) => words.some((w) => norm(it.title + ' ' + it.k).includes(w.replace(/s$/, ''))));
+        return /ultimo/.test(norm(q)) ? hit.slice(0, 1) : hit;
+      },
+      async open(target) { await new Promise((r) => setTimeout(r, 500)); return true; },
+      async agenda() { await new Promise((r) => setTimeout(r, 500)); return true; },
+      async progress() { await new Promise((r) => setTimeout(r, 700)); return { title: 'Boa evolução!', body: 'Você concluiu 70% das suas metas de hoje (exemplo).', progress: 0.7 }; },
+      async tasks() { await new Promise((r) => setTimeout(r, 700)); return { title: '3 tarefas pendentes', body: 'Exportar Reels #1, revisar minuta, treino às 18h (exemplo).' }; },
+      async ask() { await new Promise((r) => setTimeout(r, 900)); return { text: 'No Live OS, essa pergunta vai para o LZN Assistant.' }; },
+    },
+  });
+  window.lznBot = bot;
+
+  // laboratório: estados
+  const STATES = [
+    ['idle', 'Descansando'], ['hover', 'Curioso'], ['listening', 'Ouvindo'], ['thinking', 'Pensando'],
+    ['searching', 'Pesquisando'], ['success', 'Concluído'], ['sleep', 'Dormindo'], ['deliver', 'Entregando aviso'],
+  ];
+  const sBox = document.getElementById('states');
+  sBox.innerHTML = STATES.map(([k, t]) => `<button class="chip" type="button" data-s="${k}" aria-pressed="false">${t}</button>`).join('');
+  const BUBBLE = {
+    listening: ['Estou ouvindo…', 'Fale algo, ou peça uma busca.', true],
+    thinking: ['Pensando…', 'Organizando o que você pediu.'],
+    searching: ['Buscando no Cloud…', 'Projetos, arquivos e referências.'],
+    success: ['Pronto! Encontrei.', 'Aqui está o que você pediu.'],
+    sleep: ['Modo descanso…', 'Até a próxima!'],
+    hover: ['Opa!', 'Precisa de alguma coisa?'],
+  };
+  sBox.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-s]'); if (!b) return;
+    const s = b.dataset.s;
+    if (s === 'searching') bot.setHolo({ title: 'BUSCANDO NO CLOUD', query: 'projetos de 2027', progress: 0.62 });
+    bot.setState(s);
+    const m = BUBBLE[s];
+    if (m) bot.say(m[0], m[1], { ttl: s === 'listening' ? 6000 : 3600, wave: !!m[2], speak: false });
+  });
+  bot.on('state', (s) => sBox.querySelectorAll('[data-s]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.s === s))));
+  sBox.querySelector('[data-s="idle"]').setAttribute('aria-pressed', 'true');
+
+  // laboratório: avisos (exemplos)
+  const NOTES = [
+    ['mission', 'Missão', { type: 'mission', title: 'Nova missão disponível.', body: 'Treino de hoje às 09:00.', actions: [{ id: 'ok', label: 'Bora', primary: true }, { id: 'later', label: 'Depois' }] }],
+    ['progress', 'Progresso', { type: 'progress', title: 'Boa evolução!', body: 'Você concluiu 70% das suas metas de hoje.', progress: 0.7 }],
+    ['project', 'Projeto', { type: 'project', title: 'Temos novidades.', body: 'Seu projeto recebeu uma atualização.', actions: [{ id: 'open', label: 'Abrir', primary: true }] }],
+    ['finance', 'Finanças', { type: 'finance', title: 'Atualização financeira.', body: 'Você tem novos valores registrados.' }],
+    ['reminder', 'Lembrete', { type: 'reminder', title: 'Ei, não esquece!', body: 'Você tem uma tarefa pendente.', priority: 'high' }],
+  ];
+  const nBox = document.getElementById('notes');
+  nBox.innerHTML = NOTES.map(([k, t]) => `<button class="chip" type="button" data-n="${k}">${t}</button>`).join('');
+  nBox.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-n]'); if (!b) return;
+    const n = NOTES.find((x) => x[0] === b.dataset.n)[2];
+    bot.notify({ ...n, id: undefined });
+  });
+
+  // laboratório: comandos
+  const CMDS = ['LZN, procura meu último projeto.', 'LZN, pesquisa meus projetos de 2027.', 'LZN, encontra aquele arquivo da Decathlon.', 'LZN, procura minhas referências visuais.', 'LZN, como está meu progresso hoje?', 'LZN, quais são minhas tarefas pendentes?', 'LZN, abre minha agenda.'];
+  const cBox = document.getElementById('cmds');
+  cBox.innerHTML = CMDS.map((c) => `<button class="chip" type="button">“${c}”</button>`).join('');
+  cBox.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const text = b.textContent.replace(/[“”]/g, '');
+    // mostra a escuta antes de executar, como aconteceria com a voz
+    bot.setState('listening');
+    bot.say('Estou ouvindo…', text, { ttl: 0, wave: true, speak: false });
+    setTimeout(() => bot.command(text), 1300);
+  });
+
+  document.getElementById('dockBot').addEventListener('click', (e) => { e.stopPropagation(); bot.open('home'); });
+  document.getElementById('dockVoice').addEventListener('click', () => bot.listen());
+
+  // boas-vindas
+  setTimeout(() => bot.say('E aí! Eu sou o LZN BOT.', 'Clique em mim ou teste os estados ao lado.', { ttl: 5200, speak: false }), 900);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LZN BOT</title>
+<!--
+  LZN BOT · desktop (macOS)
+  Página única que o app LZN DOT carrega num WKWebView transparente, dentro do painel flutuante.
+  Mesmo código do bot do Life OS (bot/*), mesma sessão Supabase (login uma vez, guardado no WebView),
+  mesmos avisos por eventos reais. Gerada por: node lzn-bot/build/build-lifeos.mjs
+  Ponte com o app nativo (window.webkit.messageHandlers.lzn):
+    JS → app: ready · rects (áreas clicáveis; fora delas o clique passa para a tela) · open (abrir o Life OS numa aba)
+              listen / stopListen (voz nativa) · speak (fala nativa) · login (precisa ou não de login)
+    app → JS: lznNative.voice({state,text,final,level,error}) · lznNative.hotkey() · lznNative.theme(nome) · lznNative.wake()
+-->
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0A0A0B;--card:#0F0F10;--card2:#141416;--line:#2E2E31;--line2:#4A4A4E;--ink:#F4F4F2;--body:#D8D8D4;--mut:#A9A9AD;
+  --cy:#3DE8FF;--bl:#2F4BFF;--vi:#8A5CFF;--grad:linear-gradient(100deg,var(--cy),var(--bl),var(--vi))}
+:root[data-theme="golden"]{--bg:#0B0A09;--card:#100E0D;--card2:#161311;--cy:#FFC24B;--bl:#FF6A2B;--vi:#FF2E7E}
+:root[data-theme="aurora"]{--bg:#080B0A;--card:#0D100F;--card2:#121615;--cy:#C6FF3A;--bl:#14E0A0;--vi:#00A8FF}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:transparent!important;overflow:hidden;font:14px/1.5 Inter,system-ui,sans-serif;color:var(--body);-webkit-user-select:none;user-select:none}
+/* tamanho do bot no desktop */
+:root{--lzn-stage-w:160px;--lzn-stage-h:190px;--lzn-offset:8px}
+/* avisos acima do balão (que fica à esquerda do robô), para os dois nunca se cobrirem */
+.lzn-stack{bottom:calc(var(--lzn-offset) + var(--lzn-stage-h) * .72 + 112px)!important}
+/* login: um cartão no mesmo vidro do bot, só na primeira vez */
+.login{position:fixed;right:12px;bottom:calc(var(--lzn-stage-h) + 12px);width:min(320px,calc(100vw - 24px));padding:18px;border-radius:8px;background:rgba(15,15,16,.94);border:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 24px 60px -28px #000}
+.login::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--grad);border-radius:8px 0 0 8px}
+.login b{display:block;font:800 17px Unbounded,Inter,sans-serif;color:var(--ink);margin:4px 0 2px}
+.login p{margin:0 0 12px;color:var(--mut);font-size:13px}
+.login .k{font:500 10.5px "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.login input{width:100%;height:40px;margin-top:8px;padding:0 12px;border-radius:8px;border:1px solid var(--line2);background:#141416;color:var(--ink);font:15px Inter,sans-serif;-webkit-user-select:text;user-select:text}
+.login input:focus{outline:none;border-color:var(--cy)}
+.login button{margin-top:12px;width:100%;height:40px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);font:500 11px "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+.login button:hover{background-image:var(--grad);color:#fff}
+.login .err{color:#ff7a7a;font-size:12.5px;margin-top:8px;min-height:1em}
+</style>
+<style>/*@CSS@*/</style>
+</head>
+<body>
+<form class="login" id="login" hidden autocomplete="on">
+  <span class="k">LZN BOT · Life OS</span>
+  <b>Entrar uma vez</b>
+  <p>Use a mesma conta do Life OS. O login fica guardado neste Mac.</p>
+  <input id="em" type="email" placeholder="E-mail" autocomplete="username" required>
+  <input id="pw" type="password" placeholder="Senha" autocomplete="current-password" required>
+  <button type="submit">Entrar</button>
+  <div class="err" id="err" role="alert"></div>
+</form>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script>
+/* ===== ponte: Life OS sem a interface do app ===== */
+{
+  const APP = 'https://luizguiskt10-ux.github.io/lifeos/';
+  const native = window.webkit?.messageHandlers?.lzn;
+  const post = (m) => { try { native?.postMessage(m); } catch {} };
+  window.lznPost = post;
+
+  // tema: o app nativo informa; fora dele, ?theme=golden|aurora
+  const setTheme = (t) => { if (!t || t === 'neon') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; };
+  setTheme(new URLSearchParams(location.search).get('theme'));
+
+  const sb = supabase.createClient('https://uhrrtgklkpjidvmicivn.supabase.co', 'sb_publishable_Tc1EIcW3zp1tbD45gvod_A_cquOu4yr',
+    { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'sb-uhrrtgklkpjidvmicivn-auth-token' } });
+  const S = { items: [], goals: [] };
+  let user = null, timer = 0;
+  const pad = (n) => String(n).padStart(2, '0');
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+  async function refresh() {
+    if (!user) return;
+    try {
+      const { data: plans } = await sb.from('day_plans').select('id,status').eq('plan_date', ymd(new Date())).neq('status', 'arquivado').order('created_at', { ascending: false }).limit(1);
+      const plan = plans?.[0];
+      S.items = [];
+      if (plan) { const { data } = await sb.from('plan_items').select('id,title,starts_at,ends_at,done_at,is_fixed').eq('plan_id', plan.id).order('starts_at', { ascending: true, nullsFirst: false }); S.items = data || []; }
+      const { data: goals } = await sb.from('goals').select('*').order('created_at', { ascending: true });
+      S.goals = goals || [];
+      document.dispatchEvent(new Event('lifeos:agenda'));
+    } catch { /* sem rede: tenta de novo no próximo minuto */ }
+  }
+  // abrir uma tela do Life OS = abrir o app de verdade no navegador
+  const go = (v) => { post({ type: 'open', url: APP + '#' + (v || 'inicio') }); if (!native) window.open(APP + '#' + (v || 'inicio'), '_blank'); };
+  window.lifeOS = { sb, S, go, get user() { return user; } };
+
+  const form = document.getElementById('login');
+  function show(u) {
+    user = u;
+    form.hidden = !!u;
+    post({ type: 'login', needed: !u });
+    document.dispatchEvent(new CustomEvent('lifeos:user', { detail: { user: u } }));
+    clearInterval(timer);
+    if (u) { refresh(); timer = setInterval(refresh, 60000); }
+    window.lznLayout?.();
+  }
+  sb.auth.getSession().then(({ data }) => show(data.session?.user || null));
+  sb.auth.onAuthStateChange((ev, session) => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') show(session?.user || null); });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = document.getElementById('err'); err.textContent = '';
+    const { error } = await sb.auth.signInWithPassword({ email: document.getElementById('em').value.trim(), password: document.getElementById('pw').value });
+    if (error) err.textContent = 'Não entrou: confira e-mail e senha.';
+  });
+
+  /* voz nativa (SFSpeechRecognizer) com a mesma interface do módulo de voz */
+  let voiceH = null, listening = false;
+  window.lznBotOptions = native ? {
+    sleepAfterMs: 180000,
+    createVoice: (h) => {
+      voiceH = h;
+      return {
+        supported: true,
+        listenOnce() { listening = true; post({ type: 'listen' }); h.onState('listening'); },
+        cancel() { if (listening) { listening = false; post({ type: 'stopListen' }); } h.onState('idle'); },
+        setWakeWord() { return false; },   // escuta contínua fica fora do desktop por enquanto
+        get wakeEnabled() { return false; },
+        speak(text) { post({ type: 'speak', text: String(text || '').slice(0, 400) }); },
+        dispose() { if (listening) post({ type: 'stopListen' }); listening = false; },
+      };
+    },
+  } : { sleepAfterMs: 180000 };
+
+  window.lznNative = {
+    voice({ state, text, final, level, error } = {}) {
+      if (!voiceH) return;
+      if (typeof level === 'number') voiceH.onLevel(level);
+      if (error) { listening = false; voiceH.onError(error); return; }
+      if (text && !final) voiceH.onPartial(text);
+      if (text && final) { listening = false; voiceH.onCommand(text); return; }
+      if (state === 'idle' && listening) { listening = false; voiceH.onState('idle'); }
+    },
+    hotkey() { if (user) window.lznBot?.listen(); else document.getElementById('em').focus(); },
+    theme: setTheme,
+    wake() { window.lznBot?.say?.('Tô aqui.', 'Qual vai ser a próxima?', { ttl: 3000, speak: false }); },
+  };
+
+  /* áreas clicáveis: fora delas, o clique atravessa o painel e vai para a tela do Mac */
+  const SEL = '.lzn-stage, .lzn-bubble[data-on], .lzn-stack > *, .lzn-panel:not([hidden]), .login:not([hidden])';
+  let last = '';
+  window.lznLayout = () => {
+    const rects = [...document.querySelectorAll(SEL)].map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0)
+      .map((r) => [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]);
+    const k = JSON.stringify(rects);
+    if (k !== last) { last = k; post({ type: 'rects', rects, w: innerWidth, h: innerHeight }); }
+  };
+  new MutationObserver(() => requestAnimationFrame(window.lznLayout)).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'data-on', 'class', 'style'] });
+  addEventListener('resize', window.lznLayout);
+  setInterval(window.lznLayout, 400);
+  post({ type: 'ready' });
+}
+</script>
+<script type="module">
+/*@JS@*/
+</script>
+</body>
+</html>

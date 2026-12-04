@@ -2,14 +2,17 @@
 // Faz o app abrir sem internet e mostrar os últimos dados vistos.
 // Regras:
 //  - Telas do app (HTML): rede primeiro; sem rede, a última versão guardada. Assim nunca fica preso numa versão velha.
-//  - Ícones, fontes e a biblioteca do Supabase: cache primeiro e atualiza em segundo plano.
+//  - Arquivos do próprio app (bot, efeitos, ícones): rede primeiro, para cada publicação aparecer na hora; sem rede, a cópia guardada.
+//  - Bibliotecas e fontes de fora (versões fixas): cache primeiro e atualiza em segundo plano.
 //  - Leituras do banco (GET /rest/v1): rede primeiro; sem rede, a última resposta. Gravações nunca passam pelo cache.
 //  - Login, funções (Life AI, calendário) e qualquer POST/PATCH/DELETE: sempre direto na rede.
 // Para publicar mudanças no app shell, suba o número da VERSAO.
-const VERSAO = "lifeos-v1";
+const VERSAO = "lifeos-v5";
 const SHELL = `${VERSAO}-shell`;
 const DADOS = `${VERSAO}-dados`;
-const ARQUIVOS = ["./", "./index.html", "./manifest.json", "./icon.svg", "./icon-512.png", "./apple-touch-icon.png"];
+const ARQUIVOS = ["./", "./index.html", "./manifest.json", "./icon.svg", "./icon-512.png", "./apple-touch-icon.png",
+  // LZN BOT: o mascote também abre sem internet (o three.js da jsdelivr entra no cache no primeiro uso)
+  "./bot/lzn-bot-core.js", "./bot/lzn-voice.js", "./bot/lzn-bot.js", "./bot/lzn-bot.css", "./bot/lifeos-bot.js", "./bot/lifeos-bot.css", "./fx/ambient.css", "./fx/ambient.js"];
 const SUPABASE = "uhrrtgklkpjidvmicivn.supabase.co";
 
 self.addEventListener("install", (e) => {
@@ -63,7 +66,11 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(redePrimeiro(req, SHELL).catch(() => caches.match("./index.html")));
     return;
   }
-  if (url.origin === location.origin || ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"].includes(url.hostname)) {
+  if (url.origin === location.origin) {
+    e.respondWith(redePrimeiro(req, SHELL));
+    return;
+  }
+  if (["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"].includes(url.hostname)) {
     e.respondWith(cachePrimeiro(e, req));
   }
 });

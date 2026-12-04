@@ -1,0 +1,26 @@
+/* ===== Life OS · ambiente vivo =====
+   Camada extra, sem mexer no design system: o fundo vai trocando entre as cores do tema
+   (--cy → --bl → --vi) e uma luz acompanha o cursor; cartões, blocos e botões respondem ao hover
+   com um brilho que segue o mouse. Desligado em "reduzir movimento"; no toque, só a troca lenta de cor. */
+.amb{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.amb .spot{position:absolute;left:0;top:0;width:900px;height:900px;margin:-450px 0 0 -450px;border-radius:50%;
+  background:radial-gradient(closest-side,var(--amb-a,var(--bl)),color-mix(in srgb,var(--amb-b,var(--vi)) 40%,transparent) 55%,transparent);
+  opacity:.24;filter:blur(60px);transform:translate3d(var(--amb-x,50vw),var(--amb-y,40vh),0);will-change:transform;transition:opacity .6s}
+.amb .wash{position:absolute;inset:-10%;opacity:.14;
+  background:radial-gradient(60% 50% at 15% 100%,var(--amb-b,var(--vi)),transparent 70%),radial-gradient(50% 40% at 100% 30%,var(--amb-a,var(--cy)),transparent 70%)}
+html.amb-idle .amb .spot{opacity:.14}
+
+/* brilho que segue o cursor dentro de cada superfície (uma camada própria, para não brigar com os :hover do app) */
+.amb-glow{position:absolute;inset:0;border-radius:inherit;pointer-events:none;mix-blend-mode:screen;opacity:0;transition:opacity .35s;
+  background:radial-gradient(240px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--amb-a,var(--cy)) 22%,transparent),transparent 70%)}
+:hover>.amb-glow{opacity:1}
+.amb-on :is(.card,.tile,.cta):hover{border-color:color-mix(in srgb,var(--amb-a,var(--cy)) 45%,var(--line2))}
+.amb-on .cta{position:relative}
+.amb-on .card{transition:border-color .25s,transform .35s cubic-bezier(.2,.8,.2,1)}
+.amb-on #tabs button{transition:color .2s,background-color .2s}
+.amb-on #tabs button:hover:not(.on){color:var(--ink)}
+.amb-on #tabs button svg{transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.amb-on #tabs button:hover svg{transform:translateX(2px) scale(1.08)}
+
+@media (prefers-reduced-motion:reduce){.amb .spot{display:none}}
+@media (hover:none){.amb .spot{opacity:.12;transition:transform 6s ease-in-out}}
