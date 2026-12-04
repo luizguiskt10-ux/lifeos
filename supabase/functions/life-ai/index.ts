@@ -1,7 +1,7 @@
-// LIFE AI — monta a rotina do dia com Claude.
-// Recebe o texto falado/escrito e devolve uma lista de blocos com horário e duração.
-// Segredo necessário no Supabase: ANTHROPIC_API_KEY (nunca vai para o navegador).
-import Anthropic from "npm:@anthropic-ai/sdk";
+// LIFE AI — o assistente pessoal LZN que monta a rotina do dia.
+// Recebe o texto falado/escrito e devolve blocos com horário e duração.
+// Usa o Google Gemini (plano grátis). Segredo no Supabase: GEMINI_API_KEY (nunca vai para o navegador).
+// Opcional: GEMINI_MODEL para trocar o modelo sem mexer no código.
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -11,6 +11,9 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
+// Modelos grátis, em ordem: se um estiver lotado (503/429) ou indisponível, tenta o próximo.
+const MODELS = [...new Set([Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash"])];
+
 const SCHEMA = {
   type: "object",
   properties: {
@@ -19,41 +22,54 @@ const SCHEMA = {
       items: {
         type: "object",
         properties: {
-          title: { type: "string", description: "Título curto da tarefa, em português, começando com verbo ou substantivo. Sem horário no texto." },
+          title: { type: "string", description: "Título curto da tarefa, em português, sem horário no texto." },
           start: { type: "string", description: "Horário de início HH:MM (24h)." },
           duration_min: { type: "integer", description: "Duração em minutos (5 a 720)." },
           fixed: { type: "boolean", description: "true se a pessoa disse esse horário explicitamente." },
         },
         required: ["title", "start", "duration_min", "fixed"],
-        additionalProperties: false,
       },
     },
-    note: { type: "string", description: "Uma frase curta em português sobre a rotina (ex.: o que ficou apertado ou o que ficou de fora). Vazio se nada a dizer." },
+    note: { type: "string", description: "Uma ou duas frases curtas em português: o que ficou apertado, o que ficou para amanhã, ou uma dica. Vazio se nada a dizer." },
   },
   required: ["items", "note"],
-  additionalProperties: false,
 };
 
-const SYSTEM = `Você é a Life AI do LIFE OS, o organizador de rotina do Luiz, diretor da LZN Films (produtora de vídeo: gravações, drone, edição no DaVinci, reuniões com clientes).
-Transforme o relato do dia em uma agenda realista, em ordem cronológica, sem sobreposições.
+const SYSTEM = `Você é a Life AI, o assistente pessoal LZN do Luiz Saraiva, diretor da LZN Films (produtora de vídeo: gravações, drone, edição no DaVinci Resolve, criativos para redes, reuniões com clientes).
+Transforme o que ele falar sobre o dia numa agenda realista, em ordem cronológica e sem sobreposições.
 
-Regras:
-- Horários ditos pela pessoa são fixos (fixed=true) e não mudam. "das 16 às 18h" = início 16:00, 120 min.
-- Encaixe o resto nos espaços livres, a partir do horário atual (nunca antes dele, a não ser que seja um horário fixo dito pela pessoa).
-- Respeite pistas de período: "de manhã" antes de 12:00, "à tarde" 12:00–18:00, "à noite" depois das 18:00. Se a manhã já passou, coloque o mais cedo possível e avise em note.
-- Refeições em horários normais: almoço entre 12:00 e 13:30, jantar entre 19:00 e 21:00, café da manhã logo depois de acordar.
-- Coisas que não são tarefas ("acordo 7h", "durmo 23h") definem os limites do dia; não viram itens. Não marque nada depois do horário de dormir.
-- Separe atividades diferentes em itens diferentes ("jantar e ler" = dois itens).
-- Durações: use o que a pessoa disse; senão, estime como um editor/filmmaker experiente (reunião 60, edição pesada 120–180, gravação 120–240, e-mails/whats 30, deslocamento 30).
-- Deixe 10–15 min de folga entre blocos longos de trabalho quando houver espaço.
-- Tarefa que pede prioridade ("urgente", "primeiro", "antes de tudo") vai no primeiro espaço livre.
-- Se algo não couber no dia, deixe de fora e diga em note.
-- Os compromissos já na agenda (lista "ocupado") não podem ser sobrepostos e não devem ser repetidos.
-- Títulos curtos e claros, sem "preciso", "tenho que", sem horário no texto.`;
+COMO LER O PEDIDO
+- Ele fala solto, como num áudio. Entenda clientes e quantidades: "editar 2 vídeos do Joá" = 2 itens ("Editar vídeo Joá 1/2", "Editar vídeo Joá 2/2"). "4 vídeos da Gil" = 4 itens numerados. "2 criativos" = 2 itens.
+- "Mob" ou "Mobi" = cliente Mobi Logística. "Joá" = Joá Cafés. Mantenha o nome do cliente no título.
+- Coisas que não são tarefas ("acordo 7h", "durmo 23h") só definem os limites do dia; não viram itens. Sem limite dito, o dia vai das 08:00 às 22:00.
+- Separe atividades diferentes ("jantar e ler" = dois itens).
+
+TEMPO DE CADA TRABALHO (use o que ele disser; senão, estas estimativas da LZN)
+- Vídeo institucional / evento / aftermovie (1 a 5 min): 240 min. Se for "finalizar" ou "ajustes": 90 min.
+- Vídeo curto de cliente / reels (até 1 min): 120 min.
+- Criativo de anúncio (15 a 30 s): 90 min.
+- Revisão ou alteração pedida pelo cliente: 45 min.
+- Color / finalização de cor: 60 min. Render e entrega: 30 min. Decupagem de material: 60 min.
+- Gravação / diária: 240 min; drone: 120 min (mais deslocamento de 30 min se for fora).
+- Reunião / call / briefing: 60 min. Responder e-mails ou WhatsApp: 30 min. Roteiro / orçamento: 60 min.
+
+COMO ENCAIXAR
+- Horários ditos por ele são fixos (fixed=true) e nunca mudam. "das 16 às 18h" = 16:00, 120 min.
+- Os compromissos já na agenda ("ocupado") não podem ser sobrepostos nem repetidos.
+- Comece a partir do horário atual (nunca antes, exceto horários fixos que ele disse).
+- Edição é trabalho de foco: blocos de no máximo 180 min seguidos; depois, 15 min de pausa antes do próximo bloco de edição. Agrupe vídeos do mesmo cliente em sequência. Coloque edição pesada no melhor horário de foco (manhã ou começo da tarde).
+- Se ele disser prazo ("entregar a Gil hoje", "urgente", "primeiro"), isso vai antes.
+- Refeições: almoço entre 12:00 e 13:30 (60 min), jantar entre 19:00 e 21:00 (60 min), mesmo que ele não fale. Respeite "de manhã" (antes de 12:00), "à tarde" (12:00–18:00), "à noite" (depois de 18:00).
+- Se não couber tudo no dia, deixe os itens menos urgentes de fora e diga em note o que ficou para amanhã. Nunca invente horários depois do fim do dia.
+- Títulos curtos e claros, começando pelo verbo ("Editar", "Gravar", "Reunião com"), sem "preciso", "tenho que" ou horário no texto.`;
+
+type Part = { text?: string; thought?: boolean };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "method" }, 405);
+  const key = Deno.env.get("GEMINI_API_KEY");
+  if (!key) return json({ error: "sem chave" }, 500);
   let body: { text?: string; now?: string; weekday?: string; busy?: { title: string; start: string; end: string }[]; habits?: string[] };
   try { body = await req.json(); } catch { return json({ error: "json" }, 400); }
   const text = (body.text || "").trim().slice(0, 4000);
@@ -64,30 +80,53 @@ Deno.serve(async (req) => {
   const prompt = `Hoje é ${body.weekday || "hoje"}, agora são ${body.now || "08:00"}.
 Ocupado na agenda:
 ${busy}
-Hábitos que ainda faltam hoje (encaixe só se a pessoa pedir ou se sobrar espaço folgado): ${habits}
+Hábitos que ainda faltam hoje (encaixe só se ele pedir ou se sobrar espaço folgado): ${habits}
 
-Relato do dia:
+O que ele falou:
 """${text}"""`;
 
+  const ask = (model: string) =>
+    fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST",
+      headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM }] },
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseJsonSchema: SCHEMA,
+          maxOutputTokens: 8000,
+          // Gemini 3+ usa thinkingLevel; o 2.5 usa thinkingBudget
+          ...(model.startsWith("gemini-2") ? { thinkingConfig: { thinkingBudget: 512 } } : { thinkingConfig: { thinkingLevel: "low" } }),
+        },
+      }),
+    });
+
   try {
-    const client = new Anthropic(); // lê ANTHROPIC_API_KEY
-    const msg = await client.beta.messages.create({
-      model: "claude-opus-5-5",
-      max_tokens: 4000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
-      system: SYSTEM,
-      messages: [{ role: "user", content: prompt }],
-    } as any);
-    if (msg.stop_reason === "refusal") return json({ error: "recusa" }, 422);
-    if (msg.stop_reason === "max_tokens") return json({ error: "longo" }, 422);
-    const out = msg.content.find((b: { type: string }) => b.type === "text") as { text: string } | undefined;
-    if (!out) return json({ error: "vazio" }, 502);
-    return json(JSON.parse(out.text));
+    let r: Response | null = null, data: any = null, last = 0;
+    for (const model of MODELS) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        r = await ask(model);
+        data = await r.json().catch(() => null);
+        if (r.ok) break;
+        last = r.status;
+        console.error("life-ai gemini", model, r.status, JSON.stringify(data?.error ?? data).slice(0, 300));
+        if (r.status !== 503 && r.status !== 500) break; // lotado: tenta de novo uma vez
+        await new Promise((ok) => setTimeout(ok, 700));
+      }
+      if (r?.ok) break;
+      if (![404, 429, 500, 503].includes(last)) break; // erro de pedido/chave: não adianta trocar de modelo
+    }
+    if (!r?.ok) return json({ error: last === 429 ? "limite" : "falha" }, 502);
+    const cand = data?.candidates?.[0];
+    const out = (cand?.content?.parts as Part[] | undefined)?.filter((p) => !p.thought && p.text).map((p) => p.text).join("");
+    if (!out) {
+      console.error("life-ai vazio", cand?.finishReason, JSON.stringify(data?.promptFeedback ?? {}).slice(0, 300));
+      return json({ error: "vazio" }, 502);
+    }
+    return json(JSON.parse(out));
   } catch (e) {
-    const status = (e as { status?: number }).status;
-    console.error("life-ai", status, (e as Error).message);
-    return json({ error: status === 429 ? "limite" : "falha" }, 502);
+    console.error("life-ai", (e as Error).message);
+    return json({ error: "falha" }, 502);
   }
 });
