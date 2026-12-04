@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LZN BOT — demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: estúdio, noturno, preciso — a cara do Live OS.
+   IDEA: a área de trabalho do Live OS com o LZN BOT morando no canto.
+   PICTURE: o próprio personagem 3D, vivo, sobre um palco escuro com luz de recorte.
+   COLOUR and TYPE: preto/grafite/branco com grão; a luz é o único acento. Inter.
+   LAYOUT: marca e relógio no topo, laboratório de estados à esquerda, bot à direita, dock embaixo. */
+:root{color-scheme:dark;--bg:#060607;--ink:#f4f4f1;--muted:rgba(244,244,241,.58);--line:rgba(255,255,255,.11);--lzn-font:"Inter","Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter","Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.scene{position:fixed;inset:0;overflow:hidden;pointer-events:none;
+  background:
+    radial-gradient(60% 70% at 78% 70%,rgba(255,255,255,.10),transparent 60%),
+    radial-gradient(40% 50% at 12% 0%,rgba(255,255,255,.05),transparent 70%),
+    linear-gradient(180deg,#0b0b0c 0%,#060607 60%,#030303 100%)}
+.scene::after{content:"";position:absolute;inset:0;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");opacity:.09;mix-blend-mode:overlay}
+.ghost{position:absolute;right:-4vw;top:8vh;font-weight:800;font-size:min(46vw,620px);line-height:.8;letter-spacing:-.04em;color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.06);transform:skewX(-12deg)}
+.floor{position:absolute;left:0;right:0;bottom:0;height:22vh;background:linear-gradient(180deg,transparent,rgba(255,255,255,.035));border-top:1px solid rgba(255,255,255,.05)}
+.top{position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:24px;padding:clamp(24px,4vw,52px) clamp(20px,5vw,64px) 0}
+.mark{font-weight:800;font-size:clamp(44px,6vw,76px);line-height:.86;letter-spacing:-.035em}
+.mark small{display:block;font-size:.42em;font-weight:500;letter-spacing:.18em;text-align:right;margin-top:.18em}
+.rule{width:46px;height:1px;background:var(--ink);opacity:.5;margin:22px 0 12px}
+.sub{color:var(--muted);font-size:14px;line-height:1.5}
+.clock{text-align:right;font-variant-numeric:tabular-nums}
+.clock b{display:block;font-weight:500;font-size:clamp(30px,3.4vw,44px);letter-spacing:.02em;line-height:1}
+.clock span{font-size:13px;color:var(--muted);letter-spacing:.04em}
+</style>
+<div class="scene" aria-hidden="true"><div class="ghost">LZN</div><div class="floor"></div></div>
+<header class="top">
+  <div>
+    <div class="mark">LZN<small>BOT</small></div>
+    <div class="rule"></div>
+    <div class="sub">Live OS<br>Assistente inteligente</div>
+  </div>
+  <div class="clock"><b id="hh">--:--</b><span id="dd"></span></div>
+</header>
+
+<style>
+.lab{position:relative;margin:clamp(22px,4vh,40px) clamp(20px,5vw,64px) 140px;width:min(430px,calc(100% - 40px));padding:18px;border-radius:20px;background:rgba(16,16,18,.62);border:1px solid var(--line);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 30px 80px -30px #000}
+.lab h2{margin:0;font-size:17px;font-weight:600;display:flex;align-items:center;gap:10px}
+.lab h2 i{width:8px;height:8px;border-radius:50%;background:var(--ink);box-shadow:0 0 10px rgba(255,255,255,.6)}
+.lab p{margin:6px 0 0;color:var(--muted);font-size:13px;line-height:1.45}
+.grp{margin-top:16px}
+.grp>span{display:block;font-size:12px;color:var(--muted);margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:13px;font-weight:600;color:var(--ink);min-height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;transition:background .2s,border-color .2s}
+.chip:hover{background:rgba(255,255,255,.1)}
+.chip[aria-pressed="true"]{background:var(--ink);color:#0b0b0c;border-color:transparent}
+.chip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.say{display:grid;gap:6px}
+.say .chip{text-align:left;font-weight:500;color:rgba(244,244,241,.85)}
+.note{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);line-height:1.5}
+.note kbd{font:inherit;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--ink)}
+@media(max-width:600px){.lab{margin-bottom:260px}}
+</style>
+<main class="lab" aria-label="Laboratório de estados do LZN BOT">
+  <h2><i></i>Laboratório do LZN BOT</h2>
+  <p>Teste cada estado, os avisos e os comandos. Passe o cursor devagar perto do bot para ele perceber; passe rápido para ele desviar. Clique nele para abrir o painel.</p>
+  <div class="grp"><span>Estados</span><div class="chips" id="states"></div></div>
+  <div class="grp"><span>Avisos do Live OS</span><div class="chips" id="notes"></div></div>
+  <div class="grp"><span>Comandos (como se fossem falados)</span><div class="say" id="cmds"></div></div>
+  <div class="note">Prévia com dados de exemplo: no Live OS, buscas e avisos vêm do Cloud e de eventos reais. O microfone fica bloqueado dentro desta prévia; no app, a voz abre com <kbd>⌥ L</kbd> ou pelo painel, e <kbd>Esc</kbd> cancela.</div>
+</main>
+
+<style>
+.dock{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:6px;padding:8px;border-radius:22px;background:rgba(16,16,18,.7);border:1px solid var(--line);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);z-index:10}
+.dock button{width:46px;height:46px;border-radius:14px;border:0;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.dock button:hover{background:rgba(255,255,255,.08)}
+.dock button:focus-visible{outline:2px solid var(--ink)}
+.dock svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.dock .lz{width:62px;font-weight:800;font-size:13px;letter-spacing:.02em;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06)}
+@media(max-width:600px){.dock{left:12px;transform:none}}
+/* bot maior na demo para mostrar os detalhes */
+@media(min-width:900px){:root{--lzn-stage-w:300px;--lzn-stage-h:360px;--lzn-offset:36px}}
+</style>
+<nav class="dock" aria-label="Dock do Live OS (ilustrativo)">
+  <button type="button" aria-label="Início"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></button>
+  <button type="button" aria-label="Voz" id="dockVoice"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg></button>
+  <button type="button" class="lz" id="dockBot" aria-label="Abrir LZN BOT">LZN</button>
+  <button type="button" aria-label="Arquivos"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+  <button type="button" aria-label="Métricas"><svg viewBox="0 0 24 24"><path d="M5 20V10M10 20V4M15 20v-8M20 20v-4"/></svg></button>
+</nav>
+
+<style>/*@CSS@*/</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+/*@JS@*/
+
+/* ================= DEMO ================= */
+{
+  // relógio real
+  const hh = document.getElementById('hh'), dd = document.getElementById('dd');
+  const tick = () => {
+    const d = new Date();
+    hh.textContent = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    dd.textContent = d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).replace('.', '').toUpperCase();
+  };
+  tick(); setInterval(tick, 10000);
+
+  // dados de exemplo (só desta prévia)
+  const SAMPLE = [
+    { title: 'THE 2026 FILM', subtitle: 'Exemplo · documento · alterado hoje', kind: 'doc', k: 'projeto ultimo film 2026 documento' },
+    { title: 'Aftermovie Gen2Rise', subtitle: 'Exemplo · vídeo · 3 min · 4K', kind: 'video', k: 'aftermovie gen2rise video projeto 2027' },
+    { title: 'Projetos LZN', subtitle: 'Exemplo · pasta · 3 itens', kind: 'folder', k: 'projetos projeto pasta lzn' },
+    { title: 'Fiat Picapes — Reels #1', subtitle: 'Exemplo · projeto 2027', kind: 'video', k: 'fiat picapes reels projeto 2027' },
+    { title: 'Sem Atalhos — cotas 2027', subtitle: 'Exemplo · apresentação', kind: 'doc', k: 'sem atalhos deck cotas 2027 projeto' },
+    { title: 'Decathlon — briefing', subtitle: 'Exemplo · arquivo PDF', kind: 'doc', k: 'decathlon arquivo briefing' },
+    { title: 'Referências Neo-Digital', subtitle: 'Exemplo · 24 imagens', kind: 'reference', k: 'referencias visuais neo digital moodboard' },
+  ];
+  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const STOP = new Set(['de', 'da', 'do', 'dos', 'das', 'e', 'o', 'a', 'meu', 'minha', 'meus', 'minhas', 'aquele', 'aquela', 'arquivo']);
+
+  const bot = createLznBot({
+    sleepAfterMs: 0,
+    providers: {
+      async search(q, { signal, onProgress }) {
+        const words = norm(q).split(/\s+/).filter((w) => w && !STOP.has(w));
+        for (let i = 1; i <= 5; i++) {
+          await new Promise((r) => setTimeout(r, 260));
+          if (signal.aborted) throw new DOMException('cancelado', 'AbortError');
+          onProgress(i / 5);
+        }
+        const hit = SAMPLE.filter((it) => words.some((w) => norm(it.title + ' ' + it.k).includes(w.replace(/s$/, ''))));
+        return /ultimo/.test(norm(q)) ? hit.slice(0, 1) : hit;
+      },
+      async open(target) { await new Promise((r) => setTimeout(r, 500)); return true; },
+      async agenda() { await new Promise((r) => setTimeout(r, 500)); return true; },
+      async progress() { await new Promise((r) => setTimeout(r, 700)); return { title: 'Boa evolução!', body: 'Você concluiu 70% das suas metas de hoje (exemplo).', progress: 0.7 }; },
+      async tasks() { await new Promise((r) => setTimeout(r, 700)); return { title: '3 tarefas pendentes', body: 'Exportar Reels #1, revisar minuta, treino às 18h (exemplo).' }; },
+      async ask() { await new Promise((r) => setTimeout(r, 900)); return { text: 'No Live OS, essa pergunta vai para o LZN Assistant.' }; },
+    },
+  });
+  window.lznBot = bot;
+
+  // laboratório: estados
+  const STATES = [
+    ['idle', 'Descansando'], ['hover', 'Curioso'], ['listening', 'Ouvindo'], ['thinking', 'Pensando'],
+    ['searching', 'Pesquisando'], ['success', 'Concluído'], ['sleep', 'Dormindo'], ['deliver', 'Entregando aviso'],
+  ];
+  const sBox = document.getElementById('states');
+  sBox.innerHTML = STATES.map(([k, t]) => `<button class="chip" type="button" data-s="${k}" aria-pressed="false">${t}</button>`).join('');
+  const BUBBLE = {
+    listening: ['Estou ouvindo…', 'Fale algo, ou peça uma busca.', true],
+    thinking: ['Pensando…', 'Organizando o que você pediu.'],
+    searching: ['Buscando no Cloud…', 'Projetos, arquivos e referências.'],
+    success: ['Pronto! Encontrei.', 'Aqui está o que você pediu.'],
+    sleep: ['Modo descanso…', 'Até a próxima!'],
+    hover: ['Opa!', 'Precisa de alguma coisa?'],
+  };
+  sBox.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-s]'); if (!b) return;
+    const s = b.dataset.s;
+    if (s === 'searching') bot.setHolo({ title: 'BUSCANDO NO CLOUD', query: 'projetos de 2027', progress: 0.62 });
+    bot.setState(s);
+    const m = BUBBLE[s];
+    if (m) bot.say(m[0], m[1], { ttl: s === 'listening' ? 6000 : 3600, wave: !!m[2], speak: false });
+  });
+  bot.on('state', (s) => sBox.querySelectorAll('[data-s]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.s === s))));
+  sBox.querySelector('[data-s="idle"]').setAttribute('aria-pressed', 'true');
+
+  // laboratório: avisos (exemplos)
+  const NOTES = [
+    ['mission', 'Missão', { type: 'mission', title: 'Nova missão disponível.', body: 'Treino de hoje às 09:00.', actions: [{ id: 'ok', label: 'Bora', primary: true }, { id: 'later', label: 'Depois' }] }],
+    ['progress', 'Progresso', { type: 'progress', title: 'Boa evolução!', body: 'Você concluiu 70% das suas metas de hoje.', progress: 0.7 }],
+    ['project', 'Projeto', { type: 'project', title: 'Temos novidades.', body: 'Seu projeto recebeu uma atualização.', actions: [{ id: 'open', label: 'Abrir', primary: true }] }],
+    ['finance', 'Finanças', { type: 'finance', title: 'Atualização financeira.', body: 'Você tem novos valores registrados.' }],
+    ['reminder', 'Lembrete', { type: 'reminder', title: 'Ei, não esquece!', body: 'Você tem uma tarefa pendente.', priority: 'high' }],
+  ];
+  const nBox = document.getElementById('notes');
+  nBox.innerHTML = NOTES.map(([k, t]) => `<button class="chip" type="button" data-n="${k}">${t}</button>`).join('');
+  nBox.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-n]'); if (!b) return;
+    const n = NOTES.find((x) => x[0] === b.dataset.n)[2];
+    bot.notify({ ...n, id: undefined });
+  });
+
+  // laboratório: comandos
+  const CMDS = ['LZN, procura meu último projeto.', 'LZN, pesquisa meus projetos de 2027.', 'LZN, encontra aquele arquivo da Decathlon.', 'LZN, procura minhas referências visuais.', 'LZN, como está meu progresso hoje?', 'LZN, quais são minhas tarefas pendentes?', 'LZN, abre minha agenda.'];
+  const cBox = document.getElementById('cmds');
+  cBox.innerHTML = CMDS.map((c) => `<button class="chip" type="button">“${c}”</button>`).join('');
+  cBox.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const text = b.textContent.replace(/[“”]/g, '');
+    // mostra a escuta antes de executar, como aconteceria com a voz
+    bot.setState('listening');
+    bot.say('Estou ouvindo…', text, { ttl: 0, wave: true, speak: false });
+    setTimeout(() => bot.command(text), 1300);
+  });
+
+  document.getElementById('dockBot').addEventListener('click', (e) => { e.stopPropagation(); bot.open('home'); });
+  document.getElementById('dockVoice').addEventListener('click', () => bot.listen());
+
+  // boas-vindas
+  setTimeout(() => bot.say('E aí! Eu sou o LZN BOT.', 'Clique em mim ou teste os estados ao lado.', { ttl: 5200, speak: false }), 900);
+}
+</script>
+</body>
+</html>
