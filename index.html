@@ -507,6 +507,41 @@ details.add[open]>summary{border-style:solid;color:var(--ink);margin-bottom:10px
       <div class="card kpi"><div class="lab">Saiu</div><div class="big neg" id="fOut">—</div></div>
       <div class="card kpi"><div class="lab">Sobrou</div><div class="big" id="fNet">—</div></div>
     </div>
+    <h2>Plano de quitação</h2>
+    <div class="card" id="debtPlan">
+      <div class="line"><div><label for="dBudget">Quanto vai para dívidas por mês (R$)</label><input id="dBudget" inputmode="decimal" placeholder="0,00"></div><div style="flex:0 0 auto;align-self:flex-end"><button type="button" class="sb pri" id="dBudgetSave">Salvar</button></div></div>
+      <div class="line"><div><label for="dCash">Dinheiro extra a receber (R$)</label><input id="dCash" inputmode="decimal" placeholder="opcional"></div><div><label for="dCashOn">Chega em</label><input id="dCashOn" type="date"></div></div>
+      <label>Ordem de ataque</label>
+      <div class="seg" id="dStrat"><button type="button" data-s="menor" class="on">Menor primeiro</button><button type="button" data-s="cara">Mais cara primeiro</button></div>
+      <div class="sum" style="margin-top:14px">
+        <div class="card kpi"><div class="lab">Devendo hoje</div><div class="big neg" id="dTotal">—</div></div>
+        <div class="card kpi"><div class="lab">Meta com desconto</div><div class="big" id="dGoal">—</div></div>
+        <div class="card kpi"><div class="lab">Livre em</div><div class="big pos" id="dFree">—</div></div>
+      </div>
+      <div class="mut sm" id="dMsg" style="margin-top:12px"></div>
+      <div id="dList" style="margin-top:6px"></div>
+    </div>
+    <details class="add" id="debtAdd"><summary>+ Dívida</summary>
+      <form id="debtForm" class="card">
+        <input type="hidden" id="dId">
+        <label for="dName">Credor</label><input id="dName" maxlength="40" required placeholder="Ex.: Cartão Nubank">
+        <div class="line"><div><label for="dBal">Devendo hoje (R$)</label><input id="dBal" inputmode="decimal" required placeholder="0,00"></div><div><label for="dOffer">Oferta atual à vista (R$)</label><input id="dOffer" inputmode="decimal" placeholder="opcional"></div></div>
+        <div class="line"><div><label for="dTarget">Meta de desconto (%)</label><input id="dTarget" inputmode="decimal" placeholder="ex.: 50"></div><div><label for="dSince">Em atraso desde</label><input id="dSince" type="date"></div></div>
+        <div class="line"><div><label for="dRate">Juros (% ao mês)</label><input id="dRate" inputmode="decimal" placeholder="opcional"></div><div><label for="dMin">Parcela do acordo (R$)</label><input id="dMin" inputmode="decimal" placeholder="se já fechou acordo"></div></div>
+        <label for="dStatus">Situação</label>
+        <select id="dStatus"><option value="aberta">Em atraso, sem acordo</option><option value="negociando">Negociando</option><option value="acordo">Acordo fechado (parcelas)</option><option value="quitada">Quitada</option></select>
+        <label for="dNote">Notas (o que é juros, compras contestadas, quem te deve parte)</label><input id="dNote" maxlength="300">
+        <div class="line" style="margin-top:16px"><button type="submit">Salvar dívida</button></div>
+      </form>
+    </details>
+    <details class="add" id="debtPayBox"><summary>+ Pagamento de dívida</summary>
+      <form id="debtPay" class="card">
+        <label for="dpDebt">Dívida</label><select id="dpDebt"></select>
+        <div class="line"><div><label for="dpAmt">Valor (R$)</label><input id="dpAmt" inputmode="decimal" required placeholder="0,00"></div><div><label for="dpDate">Data</label><input id="dpDate" type="date" required></div></div>
+        <div class="mut sm" style="margin-top:8px">Entra como saída na categoria "Dívidas" e abate do saldo.</div>
+        <div class="line" style="margin-top:16px"><button type="submit">Registrar pagamento</button></div>
+      </form>
+    </details>
     <details class="add" open><summary>+ Registrar</summary>
       <form id="finForm" class="card">
         <div class="seg" id="finKind"><button type="button" data-k="receita" class="on">Entrada</button><button type="button" data-k="despesa">Saída</button></div>
@@ -774,7 +809,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && us
 /* ---------- preferências: nome + visão ---------- */
 async function loadPrefs() {
   const { data } = await sb.from("user_prefs").select("data").maybeSingle();
-  S.prefs = data?.data || {}; renderHello(); renderVision();
+  S.prefs = data?.data || {}; renderHello(); renderVision(); renderDebts();
 }
 async function savePrefs(patch) {
   S.prefs = { ...S.prefs, ...patch };
@@ -1411,6 +1446,101 @@ $("finForm").addEventListener("submit", async (e) => {
   $("fAmt").value = ""; $("fNote").value = ""; toast(S.finKind === "receita" ? "✓ Entrada salva" : "✓ Saída salva"); loadFin();
 });
 document.addEventListener("click", async (e) => { const b = e.target.closest("[data-findel]"); if (!b || !sure(b)) return; await sb.from("fin_entries").delete().eq("id", b.dataset.findel); loadFin(); });
+
+/* ---------- DÍVIDAS: plano de quitação (guardado em user_prefs.data.debts) ---------- */
+const DST = { aberta: "em atraso", negociando: "negociando", acordo: "acordo", quitada: "quitada" };
+const debtsOf = () => ({ budget: 0, strat: "menor", list: [], ...(S.prefs.debts || {}) });
+const saveDebts = (d) => savePrefs({ debts: d });
+const cents = (v) => { const n = num(v); return n > 0 ? Math.round(n * 100) : 0; };
+const monthLabel = (m) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + m); return d.toLocaleDateString("pt-BR", { month: "short", year: "numeric" }).replace(". de ", "/").replace(" de ", "/"); };
+// valor que fecha a dívida: com meta de desconto (sem acordo) é o valor à vista que você quer pagar
+function debtGoal(x) {
+  if (x.status === "quitada") return 0;
+  if (x.status !== "acordo" && x.target > 0) return Math.round(x.balance * (1 - x.target / 100));
+  return x.balance;
+}
+// simula mês a mês: parcelas de acordo primeiro, o resto vai todo para a dívida da vez
+function simulateDebts(d) {
+  const act = d.list.filter((x) => x.status !== "quitada").map((x) => ({ id: x.id, left: debtGoal(x), rate: x.status === "acordo" || x.target > 0 ? 0 : (x.rate || 0) / 100, min: x.status === "acordo" ? x.min || 0 : 0, done: null, now: 0 }));
+  const order = [...act].sort(d.strat === "cara" ? (a, b) => b.rate - a.rate || a.left - b.left : (a, b) => a.left - b.left);
+  const mins = act.reduce((s, x) => s + x.min, 0);
+  if (!act.length) return { act, order, months: 0, mins, ok: true };
+  if (!(d.budget > 0) && !(d.cash > 0)) return { act, order, months: null, mins, ok: false };
+  const cashAt = d.cash > 0 ? Math.max(0, d.cashOn ? (() => { const a = new Date(d.cashOn + "T12:00"), n = new Date(); return (a.getFullYear() - n.getFullYear()) * 12 + a.getMonth() - n.getMonth(); })() : 0) : -1;
+  let m = 0, spare = 0;
+  for (; m < 240 && act.some((x) => x.left > 0); m++) {
+    let cash = d.budget + (m === cashAt ? d.cash : 0);
+    act.forEach((x) => { if (x.left > 0 && x.min) { const p = Math.min(x.min, x.left, cash); x.left -= p; cash -= p; if (m === 0) x.now += p; } });
+    for (const x of order) { if (cash <= 0) break; if (x.left <= 0) continue; const p = Math.min(x.left, cash); x.left -= p; cash -= p; if (m === 0) x.now += p; }
+    act.forEach((x) => { if (x.left <= 0 && x.done === null) x.done = m; });
+    act.forEach((x) => { if (x.left > 0) x.left = Math.round(x.left * (1 + x.rate)); }); // juros do mês sobre o que ficou
+    spare = cash;
+  }
+  return { act, order, months: act.every((x) => x.done !== null) ? m : null, mins, ok: true, spare };
+}
+function renderDebts() {
+  const d = debtsOf(), sim = simulateDebts(d), byId = Object.fromEntries(sim.act.map((x) => [x.id, x]));
+  if (document.activeElement !== $("dBudget")) $("dBudget").value = d.budget ? (d.budget / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "";
+  if (document.activeElement !== $("dCash")) $("dCash").value = d.cash ? (d.cash / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "";
+  $("dCashOn").value = d.cashOn || "";
+  $("dStrat").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.s === d.strat));
+  const open = d.list.filter((x) => x.status !== "quitada");
+  $("dTotal").textContent = open.length ? brl(open.reduce((s, x) => s + x.balance, 0)) : "—";
+  $("dGoal").textContent = open.length ? brl(open.reduce((s, x) => s + debtGoal(x), 0)) : "—";
+  $("dFree").textContent = !d.list.length ? "—" : !open.length ? "Livre!" : sim.months ? monthLabel(sim.months - 1) : "—";
+  const paid = d.list.reduce((s, x) => s + (x.paid || 0), 0), saved = d.list.filter((x) => x.status === "quitada").reduce((s, x) => s + Math.max(0, (x.original || 0) - (x.paid || 0)), 0);
+  $("dMsg").innerHTML = !d.list.length ? "Cadastre suas dívidas em “+ Dívida” e defina quanto separa por mês." :
+    !(d.budget > 0) && !(d.cash > 0) ? "Defina quanto vai para dívidas por mês para ver a data em que você fica livre." :
+    d.budget < sim.mins ? `<span class="neg">As parcelas de acordo somam ${brl(sim.mins)}, mais que o valor mensal.</span>` :
+    `${d.budget ? `Pagando <b>${brl(d.budget)}</b> por mês` : "Sem valor mensal"}${d.cash ? ` + <b>${brl(d.cash)}</b> extra${d.cashOn ? ` em ${dshort(d.cashOn)}` : ""}` : ""}, ${sim.months ? `tudo fica resolvido em <b>${sim.months} ${sim.months === 1 ? "mês" : "meses"}</b>` : "o plano passa de 20 anos: aumente o valor mensal"}.` + (sim.months && sim.spare > 0 ? ` Sobram <b class="pos">${brl(sim.spare)}</b> no último mês: guarde como reserva.` : "") + (paid ? ` Já pago: <b class="pos">${brl(paid)}</b>.` : "") + (saved ? ` Economia com desconto: <b class="pos">${brl(saved)}</b>.` : "");
+  const ranked = [...sim.order.map((o) => d.list.find((x) => x.id === o.id)), ...d.list.filter((x) => x.status === "quitada")];
+  $("dList").innerHTML = rows(ranked.map((x, i) => {
+    const s = byId[x.id], goal = debtGoal(x), base = (x.paid || 0) + goal, pct = x.status === "quitada" ? 1 : base ? (x.paid || 0) / base : 0;
+    const late = x.since ? Math.max(0, Math.floor((Date.now() - new Date(x.since + "T12:00")) / 2.63e9)) : null;
+    const sub = [DST[x.status], late !== null && x.status !== "quitada" ? `${late} ${late === 1 ? "mês" : "meses"} de atraso` : "", x.rate ? `${nf(x.rate)}% a.m.` : "", x.offer ? `oferta hoje ${brl(x.offer)}` : ""].filter(Boolean).join(" · ");
+    const save = x.status !== "acordo" && x.target > 0, verb = save ? "juntar" : "pagar";
+    const plan = x.status === "quitada" ? `<span class="pos">quitada</span>` : s ? `${s.now ? `este mês: ${verb} <b>${brl(s.now)}</b>` : "aguarda a vez"}${s.done !== null ? ` · resolve em ${monthLabel(s.done)}` : ""}` : "";
+    return `<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline"><b style="font-weight:600;overflow-wrap:anywhere">${x.status === "quitada" ? "✓" : i + 1 + "."} ${esc(x.name)}</b><span class="t" style="white-space:nowrap">${brl(x.balance)}</span></div>
+      <div class="mut sm" style="margin-top:4px">${esc(sub)}</div>${save ? `<div class="sm" style="margin-top:4px">Meta à vista: <b class="pos">${brl(goal)}</b> (−${nf(x.target, 0)}%)</div>` : ""}
+      <div class="bar" style="margin-top:8px"><b style="width:${Math.round(pct * 100)}%;background:var(--grad)"></b></div>
+      <div class="mut sm" style="margin-top:6px">${plan}</div>${x.note ? `<div class="mut sm" style="margin-top:4px;white-space:normal">📝 ${esc(x.note)}</div>` : ""}
+      <div class="acts"><button type="button" class="sb" data-dpay="${x.id}">Pagar</button><button type="button" class="sb" data-dedit="${x.id}">Editar</button><button type="button" class="sb" data-ddel="${x.id}">Apagar</button></div></div>`;
+  }), "Nenhuma dívida cadastrada.");
+  $("dpDebt").innerHTML = open.map((x) => `<option value="${x.id}">${esc(x.name)} · ${brl(x.balance)}</option>`).join("");
+  $("debtPayBox").hidden = !open.length;
+}
+$("dpDate").value = ymd(new Date());
+$("dBudgetSave").addEventListener("click", () => { const d = debtsOf(); d.budget = cents($("dBudget").value); d.cash = cents($("dCash").value); d.cashOn = $("dCashOn").value || null; saveDebts(d); renderDebts(); toast("✓ Plano salvo"); });
+$("dStrat").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (!b) return; const d = debtsOf(); d.strat = b.dataset.s; saveDebts(d); renderDebts(); });
+$("debtForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const d = debtsOf(), id = $("dId").value, bal = cents($("dBal").value);
+  if (!bal && $("dStatus").value !== "quitada") return toast("Digite quanto está devendo");
+  const prev = d.list.find((x) => x.id === id) || {};
+  const x = { ...prev, id: id || crypto.randomUUID(), name: $("dName").value.trim(), balance: $("dStatus").value === "quitada" ? 0 : bal, offer: cents($("dOffer").value), target: Math.min(95, Math.max(0, num($("dTarget").value) || 0)), since: $("dSince").value || null, rate: num($("dRate").value) || 0, min: cents($("dMin").value), status: $("dStatus").value, note: $("dNote").value.trim() || null, paid: prev.paid || 0, original: prev.original || bal };
+  d.list = id ? d.list.map((y) => (y.id === id ? x : y)) : [...d.list, x];
+  saveDebts(d); e.target.reset(); $("dId").value = ""; $("debtAdd").open = false; renderDebts(); toast(id ? "✓ Dívida atualizada" : "✓ Dívida no plano");
+});
+$("debtPay").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const d = debtsOf(), x = d.list.find((y) => y.id === $("dpDebt").value), c = cents($("dpAmt").value);
+  if (!x || !c) return toast("Escolha a dívida e o valor");
+  const { error } = await sb.from("fin_entries").insert({ kind: "despesa", amount_cents: c, category: "Dívidas", note: "Pagamento: " + x.name, occurred_on: $("dpDate").value });
+  if (error) return toast("Erro: " + error.message);
+  x.paid = (x.paid || 0) + c; x.balance = Math.max(0, x.balance - c); if (!x.balance) x.status = "quitada";
+  saveDebts(d); $("dpAmt").value = ""; $("debtPayBox").open = false; renderDebts(); loadFin(); toast(x.status === "quitada" ? "🎉 Dívida quitada!" : "✓ Pagamento registrado");
+});
+document.addEventListener("click", (e) => {
+  const p = e.target.closest("[data-dpay]"), ed = e.target.closest("[data-dedit]"), del = e.target.closest("[data-ddel]");
+  if (p) { $("dpDebt").value = p.dataset.dpay; $("debtPayBox").open = true; $("dpAmt").focus(); }
+  if (ed) {
+    const x = debtsOf().list.find((y) => y.id === ed.dataset.dedit); if (!x) return;
+    const f = (c) => (c ? (c / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "");
+    $("dId").value = x.id; $("dName").value = x.name; $("dBal").value = f(x.balance); $("dOffer").value = f(x.offer); $("dTarget").value = x.target || ""; $("dSince").value = x.since || ""; $("dRate").value = x.rate || ""; $("dMin").value = f(x.min); $("dStatus").value = x.status; $("dNote").value = x.note || "";
+    $("debtAdd").open = true; $("dName").focus();
+  }
+  if (del && sure(del)) { const d = debtsOf(); d.list = d.list.filter((y) => y.id !== del.dataset.ddel); saveDebts(d); renderDebts(); }
+});
 
 /* ---------- SAÚDE ---------- */
 const HK = { sono: ["Sono", "h"], agua: ["Água", "L"], treino: ["Treino", "min"], peso: ["Peso", "kg"] };
