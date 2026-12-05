@@ -65,15 +65,23 @@ COMO ENCAIXAR
 
 type Part = { text?: string; thought?: boolean };
 
+// Modo conversa (LZN BOT): resposta curta em texto, com o contexto do dia que o app manda.
+const CHAT_SYSTEM = `Você é o LZN BOT, o assistente pessoal do Luiz Saraiva (diretor da LZN Films, produtora de vídeo) dentro do app Life OS.
+Responda em português do Brasil, direto e caloroso, em no máximo 3 frases curtas (a resposta aparece num balão pequeno e pode ser lida em voz alta).
+Use o contexto do dia (agenda, metas, hábitos, finanças) quando ajudar. Não invente dados que não estão no contexto.
+Se ele pedir para montar o dia, diga que é só falar "monta meu dia" que você abre a Life AI.`;
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const key = Deno.env.get("GEMINI_API_KEY");
   if (!key) return json({ error: "sem chave" }, 500);
-  let body: { text?: string; now?: string; weekday?: string; busy?: { title: string; start: string; end: string }[]; habits?: string[] };
+  let body: { mode?: string; context?: string; text?: string; now?: string; weekday?: string; busy?: { title: string; start: string; end: string }[]; habits?: string[] };
   try { body = await req.json(); } catch { return json({ error: "json" }, 400); }
   const text = (body.text || "").trim().slice(0, 4000);
   if (!text) return json({ error: "vazio" }, 400);
+
+  if (body.mode === "chat") return chat(key, text, String(body.context || "").slice(0, 6000));
 
   const busy = (body.busy || []).slice(0, 50).map((b) => `- ${b.start}–${b.end} ${b.title}`).join("\n") || "(nada)";
   const habits = (body.habits || []).slice(0, 20).join(", ") || "(nenhum)";
@@ -130,3 +138,35 @@ O que ele falou:
     return json({ error: "falha" }, 502);
   }
 });
+
+// conversa livre: texto curto, mesma lista de modelos grátis
+async function chat(key: string, text: string, context: string) {
+  try {
+    for (const model of MODELS) {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: CHAT_SYSTEM }] },
+          contents: [{ role: "user", parts: [{ text: `Contexto de agora:\n${context || "(sem dados)"}\n\nEle disse:\n"""${text}"""` }] }],
+          generationConfig: {
+            maxOutputTokens: 1200,
+            ...(model.startsWith("gemini-2") ? { thinkingConfig: { thinkingBudget: 0 } } : { thinkingConfig: { thinkingLevel: "low" } }),
+          },
+        }),
+      });
+      const data = await r.json().catch(() => null);
+      if (!r.ok) {
+        console.error("life-ai chat", model, r.status, JSON.stringify(data?.error ?? data).slice(0, 300));
+        if ([404, 429, 500, 503].includes(r.status)) continue;
+        return json({ error: "falha" }, 502);
+      }
+      const out = (data?.candidates?.[0]?.content?.parts as Part[] | undefined)?.filter((p) => !p.thought && p.text).map((p) => p.text).join("").trim();
+      if (out) return json({ text: out });
+    }
+    return json({ error: "falha" }, 502);
+  } catch (e) {
+    console.error("life-ai chat", (e as Error).message);
+    return json({ error: "falha" }, 502);
+  }
+}

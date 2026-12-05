@@ -360,7 +360,10 @@ html,body{margin:0;height:100%;background:transparent!important;overflow:hidden;
 
 /* celular: o bot fica acima da barra de abas (60px + área segura) */
 @media (max-width: 959px) {
-  body.in-app { --lzn-offset: 12px; }
+  /* menor no celular: não cobre textos e campos (era 172×204) */
+  body.in-app { --lzn-offset: 12px; --lzn-stage-w: 112px; --lzn-stage-h: 134px; }
+  /* enquanto você digita, ele sai de cena para não ficar em cima do campo nem do teclado */
+  body.in-app.typing .lzn-stage, body.in-app.typing .lzn-bubble { opacity: 0; pointer-events: none; transform: translateY(40px); transition: opacity .2s, transform .2s; }
   body.in-app .lzn-stage { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
   body.in-app .lzn-stack { bottom: calc(68px + env(safe-area-inset-bottom, 0px) + var(--lzn-stage-h) + 6px); }
   body.in-app .lzn-bubble { bottom: calc(68px + env(safe-area-inset-bottom, 0px) + var(--lzn-stage-h) * 0.72); }
@@ -441,6 +444,7 @@ html,body{margin:0;height:100%;background:transparent!important;overflow:hidden;
   const native = window.webkit?.messageHandlers?.lzn;
   const post = (m) => { try { native?.postMessage(m); } catch {} };
   window.lznPost = post;
+  window.lznBotAlwaysOn = true;   // no Mac o fantasminha aparece mesmo antes do login
 
   // tema: o app nativo informa; fora dele, ?theme=golden|aurora
   const setTheme = (t) => { if (!t || t === 'neon') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; };
@@ -2401,6 +2405,29 @@ async function searchLifeOS(query, { signal, onProgress }) {
   return out;
 }
 
+/* ---------- respostas rápidas com os dados que o app já tem ---------- */
+function quickAnswer(t) {
+  const items = todayItems(), now = Date.now();
+  if (/\b(proximo|proxima|agora|depois)\b.*\b(compromisso|tarefa|reuniao|call|agenda)\b|o que (eu )?(tenho|faco) agora/.test(t)) {
+    const next = items.filter((i) => !i.done_at && Date.parse(i.ends_at || i.starts_at) >= now).sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))[0];
+    return next ? { text: `Próximo: ${next.title}, às ${hm(next.starts_at)}.` } : { text: items.length ? 'Não tem mais nada na agenda de hoje.' : 'A agenda de hoje está vazia. Quer montar o dia com a Life AI?' };
+  }
+  if (/\b(o que|quais?).*(tenho|tem|agenda).*(hoje|dia)\b|\bminha agenda\b/.test(t)) {
+    if (!items.length) return { text: 'A agenda de hoje está vazia. Fala "monta meu dia" e eu abro a Life AI.' };
+    return { text: `Hoje: ${items.slice(0, 4).map((i) => `${hm(i.starts_at)} ${i.title}`).join(', ')}${items.length > 4 ? ` e mais ${items.length - 4}` : ''}.` };
+  }
+  if (/\bmetas?\b/.test(t) && !/\b(abre|abrir|abra)\b/.test(t)) {
+    const g = (L().S.goals || []).filter((x) => !x.completed_at);
+    if (!g.length) return { text: 'Nenhuma meta em andamento agora.' };
+    return { text: g.slice(0, 3).map((x) => `${x.title}: ${x.target_value ? Math.round(100 * (x.current_value || 0) / x.target_value) + '%' : 'em andamento'}`).join(' · ') };
+  }
+  if (/\b(oi|ola|e ai|eai|fala|bom dia|boa tarde|boa noite)\b/.test(t) && t.split(' ').length <= 4) {
+    const pend = items.filter((i) => !i.done_at).length;
+    return { text: pend ? `Fala, LZN! Você tem ${pend} ${pend === 1 ? 'coisa' : 'coisas'} na agenda de hoje. Bora?` : 'Fala, LZN! Agenda limpa por enquanto. Quer montar o dia?' };
+  }
+  return null;
+}
+
 /* ---------- providers: cada um usa o que o Life OS já tem ---------- */
 const providers = {
   search: searchLifeOS,
@@ -2438,9 +2465,33 @@ const providers = {
       setTimeout(() => { const t = document.getElementById('aiTxt'); if (t) t.value = text.replace(/^\s*(lzn|l z n|elzen)[,\s]*/i, ''); }, 300);
       return { text: 'Abri a Life AI com o seu pedido. Confira e toque em Montar rotina.' };
     }
-    throw Object.assign(new Error('not-connected'), { notConnected: true });
+    // perguntas do dia a dia: resposta na hora, com os dados que o app já tem
+    const quick = quickAnswer(norm(text));
+    if (quick) return quick;
+    // pergunta livre → Life AI em modo conversa, com o resumo do dia
+    try {
+      const { data, error } = await L().sb.functions.invoke('life-ai', { body: { mode: 'chat', text: text.slice(0, 1000), context: dayContext() } });
+      const answer = !error && typeof data?.text === 'string' ? data.text.trim() : '';
+      if (answer) return { text: answer };
+    } catch (e) { /* sem rede ou cérebro fora do ar: cai na resposta abaixo */ }
+    return { text: 'Essa eu ainda não sei responder. Posso buscar no Life OS, abrir uma tela, mostrar suas tarefas e o progresso do dia, ou montar seu dia.' };
   },
 };
+
+// resumo curto do dia para a conversa (só dados que já estão no app)
+function dayContext() {
+  const { S } = L(), today = new Date().toISOString().slice(0, 10), m0 = today.slice(0, 8) + '01';
+  const items = todayItems();
+  const ag = items.length ? items.map((i) => `${hm(i.starts_at)} ${i.title}${i.done_at ? ' (feito)' : ''}`).join('; ') : 'vazia';
+  const goals = (S.goals || []).filter((g) => !g.completed_at).map((g) => `${g.title} (${g.current_value ?? 0}/${g.target_value} ${g.unit || ''})`).join('; ') || 'nenhuma';
+  const habs = (S.habits || []).map((h) => `${h.title}${(S.checks || []).some((c) => c.habit_id === h.id && c.day === today) ? ' ✓' : ''}`).join(', ') || 'nenhum';
+  const fin = (S.fin || []).filter((f) => f.occurred_on >= m0).reduce((a, f) => a + (f.kind === 'receita' ? 1 : -1) * +f.amount_cents, 0);
+  return `Agora: ${new Date().toLocaleString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
+Agenda de hoje: ${ag}
+Metas em andamento: ${goals}
+Hábitos: ${habs}
+Saldo do mês: R$ ${(fin / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
+}
 
 /* ---------- notificações: só de eventos reais do Life OS ---------- */
 const seen = { reminder: new Set(), late: new Set(), goals: null, fin: null, pct: null, day: '' };
@@ -2521,7 +2572,7 @@ function mount() {
     labels: {
       app: 'Life OS', where: 'no Life OS', searchTitle: 'Pesquisar no Life OS', searchSub: 'Projetos, vídeos, ideias, agenda, metas e livros',
       placeholder: 'Buscar no Life OS ou dar um comando…', holo: 'BUSCANDO NO LIFE OS',
-      notConnectedSub: 'Por enquanto eu busco, abro e acompanho o que está no Life OS.',
+      notConnectedSub: 'Por enquanto eu busco, abro telas, mostro tarefas e progresso e monto o dia.',
     },
     ...(window.lznBotOptions || {}),   // o app de Mac injeta voz nativa e ajustes próprios
   });
@@ -2544,8 +2595,15 @@ function unmount() {
   seen.reminder.clear(); seen.late.clear(); seen.goals = null; seen.fin = null; seen.pct = null; lastVideoAt = null;
 }
 
-document.addEventListener('lifeos:user', (e) => (e.detail?.user ? mount() : unmount()));
-if (window.lifeOS?.user) mount();   // o módulo carregou depois do login
+// no Mac o robô fica sempre na tela (mesmo antes do login, para você ver que ele está ali)
+const ALWAYS = !!window.lznBotAlwaysOn;
+document.addEventListener('lifeos:user', (e) => {
+  if (e.detail?.user) { mount(); return; }
+  if (!ALWAYS) { unmount(); return; }
+  mount();
+  setTimeout(() => bot?.say?.('Oi, eu sou o LZN BOT.', 'Entra com a sua conta do Life OS aqui em cima e eu começo a trabalhar.', { ttl: 12000, speak: false }), 900);
+});
+if (window.lifeOS?.user || ALWAYS) mount();   // o módulo carregou depois do login (ou é o Mac)
 
 }
 </script>
