@@ -65,6 +65,7 @@ html,body{margin:0;height:100%;background:transparent!important;overflow:hidden;
   const native = window.webkit?.messageHandlers?.lzn;
   const post = (m) => { try { native?.postMessage(m); } catch {} };
   window.lznPost = post;
+  window.lznBotAlwaysOn = true;   // no Mac o fantasminha aparece mesmo antes do login
 
   // tema: o app nativo informa; fora dele, ?theme=golden|aurora
   const setTheme = (t) => { if (!t || t === 'neon') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; };

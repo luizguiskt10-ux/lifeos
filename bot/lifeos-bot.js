@@ -237,5 +237,12 @@ function unmount() {
   seen.reminder.clear(); seen.late.clear(); seen.goals = null; seen.fin = null; seen.pct = null; lastVideoAt = null;
 }
 
-document.addEventListener('lifeos:user', (e) => (e.detail?.user ? mount() : unmount()));
-if (window.lifeOS?.user) mount();   // o módulo carregou depois do login
+// no Mac o robô fica sempre na tela (mesmo antes do login, para você ver que ele está ali)
+const ALWAYS = !!window.lznBotAlwaysOn;
+document.addEventListener('lifeos:user', (e) => {
+  if (e.detail?.user) { mount(); return; }
+  if (!ALWAYS) { unmount(); return; }
+  mount();
+  setTimeout(() => bot?.say?.('Oi, eu sou o LZN BOT.', 'Entra com a sua conta do Life OS aqui em cima e eu começo a trabalhar.', { ttl: 12000, speak: false }), 900);
+});
+if (window.lifeOS?.user || ALWAYS) mount();   // o módulo carregou depois do login (ou é o Mac)
