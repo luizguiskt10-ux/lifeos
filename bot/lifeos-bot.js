@@ -131,9 +131,28 @@ const providers = {
       setTimeout(() => { const t = document.getElementById('aiTxt'); if (t) t.value = text.replace(/^\s*(lzn|l z n|elzen)[,\s]*/i, ''); }, 300);
       return { text: 'Abri a Life AI com o seu pedido. Confira e toque em Montar rotina.' };
     }
-    throw Object.assign(new Error('not-connected'), { notConnected: true });
+    // pergunta livre → Life AI em modo conversa, com o resumo do dia
+    const { data, error } = await L().sb.functions.invoke('life-ai', { body: { mode: 'chat', text, context: dayContext() } });
+    // função antiga (sem modo conversa) ou fora do ar → mesma mensagem de antes, sem quebrar
+    if (error || !data?.text) throw Object.assign(new Error('not-connected'), { notConnected: true });
+    return { text: data.text };
   },
 };
+
+// resumo curto do dia para a conversa (só dados que já estão no app)
+function dayContext() {
+  const { S } = L(), today = new Date().toISOString().slice(0, 10), m0 = today.slice(0, 8) + '01';
+  const items = todayItems();
+  const ag = items.length ? items.map((i) => `${hm(i.starts_at)} ${i.title}${i.done_at ? ' (feito)' : ''}`).join('; ') : 'vazia';
+  const goals = (S.goals || []).filter((g) => !g.completed_at).map((g) => `${g.title} (${g.current_value ?? 0}/${g.target_value} ${g.unit || ''})`).join('; ') || 'nenhuma';
+  const habs = (S.habits || []).map((h) => `${h.title}${(S.checks || []).some((c) => c.habit_id === h.id && c.day === today) ? ' ✓' : ''}`).join(', ') || 'nenhum';
+  const fin = (S.fin || []).filter((f) => f.occurred_on >= m0).reduce((a, f) => a + (f.kind === 'receita' ? 1 : -1) * +f.amount_cents, 0);
+  return `Agora: ${new Date().toLocaleString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
+Agenda de hoje: ${ag}
+Metas em andamento: ${goals}
+Hábitos: ${habs}
+Saldo do mês: R$ ${(fin / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
+}
 
 /* ---------- notificações: só de eventos reais do Life OS ---------- */
 const seen = { reminder: new Set(), late: new Set(), goals: null, fin: null, pct: null, day: '' };
